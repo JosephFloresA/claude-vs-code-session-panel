@@ -12,7 +12,7 @@
  *   POST /api/sesiones/<id>/enviar     { text }          (teclado.mjs; desactivado si config.keyboard = false)
  *   POST /api/sesiones/<id>/adjunto?name=  (cuerpo binario, 25 MB) → { path } en ADJUNTOS.dir (adjuntos.mjs)
  *   POST /api/sesiones/<id>/cerrar     (teclado.mjs: enfoca su pestaña, verifica el titulo y pulsa Ctrl+F4)
- *   GET  /api/choques?ruta=&horas=     sesiones abiertas que tocan el mismo archivo o repo (choques.mjs)
+ *   GET  /api/choques?ruta=&horas=&excluir=  choques + otras sesiones abiertas que ya editaron esa ruta o repo (choques.mjs)
  *   POST /api/sesiones/<id>/responder { keys | options } (teclado.mjs; desactivado si config.keyboard = false)
  *   GET  /api/permisos                 modo de aprobacion remota + pedidos
  *   POST /api/permisos/modo            { on, hours }
@@ -26,7 +26,7 @@ import { dailyMarkdown } from "../hoy.mjs";
 import { WAIT_SECS, assessRisk, decide, getHookSeen, getMode, listRequests, setMode } from "../permisos.mjs";
 import { num } from "../http/base.mjs";
 import { closeSession, pressKeys, sendToSession } from "../teclado.mjs";
-import { detectarChoques, marcarRepos } from "../choques.mjs";
+import { detectarChoques, marcarRepos, quienEdita } from "../choques.mjs";
 import { guardarAdjunto } from "../adjuntos.mjs";
 import { buscarArchivo, revelar } from "../revelar.mjs";
 import { ADJUNTOS } from "../config.mjs";
@@ -46,8 +46,13 @@ export function register(router) {
     c.json(200, data);
   });
   // Chequeo previo de un chat antes de editar (regla 2): ¿hay otra sesion abierta tocando ese repo o archivo?
-  router.get("/api/choques", (c) => c.json(200, { choques: detectarChoques(collectSessions({ hours: 48 }).sessions,
-    { ruta: c.query.get("ruta"), horas: num(c.query.get("horas"), undefined, 1, 72) }) }));
+  // otras: sesiones abiertas (menos ?excluir=<id>) que ya editaron esa ruta o repo, aunque aun no haya choque.
+  router.get("/api/choques", (c) => {
+    const sessions = collectSessions({ hours: 48 }).sessions;
+    const ruta = c.query.get("ruta"), horas = num(c.query.get("horas"), undefined, 1, 72);
+    c.json(200, { choques: detectarChoques(sessions, { ruta, horas }),
+      otras: ruta ? quienEdita(sessions, ruta, { horas, excluir: c.query.get("excluir") }) : [] });
+  });
   router.get("/api/hoy", (c) => c.send(200, "text/markdown; charset=utf-8", dailyMarkdown()));
   router.get("/api/actividad", (c) => {
     const dia = c.query.get("dia");

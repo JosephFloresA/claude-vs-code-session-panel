@@ -35,6 +35,7 @@
     <span class="spacer"></span>
     <label class="searchbox"><i data-icon="search"></i><input class="input" id="q" type="search" placeholder="Filtrar… (Enter: buscar en todas las conversaciones)" aria-label="Buscar"><kbd>/</kbd></label>
     <button class="btn" id="btn-hoy" title="Día: línea de tiempo, costo y resumen (h)"><i data-icon="sun"></i>Día</button>
+    <button class="btn" id="btn-vscode" title="VS Code oculto o «fantasma»: traerlo al frente o reiniciarlo"><i data-icon="monitor"></i>VS Code</button>
     <button class="btn" id="btn-perm" title="Aprobar permisos de todas las sesiones desde este panel"></button>
     <button class="btn icon" id="btn-bell" title="Activar o desactivar avisos" aria-label="Avisos"></button>
     <button class="btn icon" id="btn-settings" title="Ajustes (,)" aria-label="Ajustes"><i data-icon="settings"></i></button>
@@ -74,6 +75,15 @@
 <dialog id="dlg-hoy">
   <div class="dh"><h2><i data-icon="sun"></i>Resumen del día</h2><span class="spacer"></span><button class="btn" id="dlg-copy"><i data-icon="copy"></i>Copiar Markdown</button><button class="btn ghost icon" data-dclose aria-label="Cerrar"><i data-icon="x"></i></button></div>
   <pre id="dlg-body"></pre>
+</dialog>
+
+<dialog id="dlg-vscode" class="vs">
+  <div class="dh"><h2><i data-icon="monitor"></i>VS Code</h2><span class="spacer"></span><button class="btn ghost icon" id="vs-refrescar" title="Volver a revisar" aria-label="Volver a revisar"><i data-icon="rotate"></i></button><button class="btn ghost icon" data-dclose aria-label="Cerrar"><i data-icon="x"></i></button></div>
+  <div id="vs-body" class="vs-body"></div>
+  <div class="vs-actions">
+    <button class="btn" id="vs-mostrar" title="Hace visibles, restaura y trae al frente las ventanas de VS Code (no corta nada)"><i data-icon="maximize"></i>Traer al frente</button>
+    <button class="btn danger" id="vs-reiniciar" title="Cierra todos los procesos de VS Code y lo abre de nuevo"><i data-icon="rotate"></i>Reiniciar VS Code</button>
+  </div>
 </dialog>
 
 <dialog id="dlg-help">

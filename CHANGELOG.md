@@ -2,6 +2,31 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones: [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+- Botón **VS Code** en la barra del panel: diagnostica un VS Code minimizado, oculto, fuera de pantalla, en otro
+  escritorio virtual o «fantasma», y ofrece «Traer al frente» o «Reiniciar VS Code» (con confirmación y aviso de las
+  sesiones que están trabajando). `src/vscode.ps1` + `src/vscode.mjs`; rutas `GET /api/vscode`,
+  `POST /api/vscode/mostrar` y `POST /api/vscode/reiniciar`.
+- CLI para agentes: `claude-sessions choques | proyectos | ficha | vscode | terminar | ayuda`, todas con `--json` y
+  códigos de salida 0/1/2/3. La orden sin subcomando sigue siendo el resumen de sesiones.
+- `choques <ruta>` (y `otras` en `GET /api/choques?ruta=&excluir=`): avisa si **una** otra sesión abierta ya editó esa
+  ruta o repo, sin esperar a que haya dos (`quienEdita` en `choques.mjs`). Acepta repos fuera de las raíces de trabajo.
+- Skill `skill/SKILL.md` para que los chats de Claude usen la CLI.
+
+### Seguridad
+- «Traer al frente» no toca una ventana sana ni usa `AttachThreadInput`: en la primera prueba, forzar el frente sobre un
+  VS Code que ya estaba al frente lo dejó invisible y terminó «fantasma» (ver problemas conocidos, hipótesis 3).
+
+### Cambiado
+- `scripts/reiniciar-vscode.ps1` usa la misma lógica que el botón (`src/vscode.ps1`), agrega `-Mostrar` y ya no
+  reinicia si hay una ventana sana. Antes miraba solo `MainWindowHandle`, que no ve las ventanas ocultas.
+
+### Corregido
+- La CLI marca «(esta sesión)» con `CLAUDE_CODE_SESSION_ID`, la variable que Claude Code expone de verdad
+  (`CLAUDE_SESSION_ID` nunca estaba definida).
+
 ## [0.1.0] - 2026-11-26
 
 Primera versión pública, **beta**. Probada en Windows 11 limpio con la extensión Claude Code 2.1.332.

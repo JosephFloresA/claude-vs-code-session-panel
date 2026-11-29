@@ -20,6 +20,8 @@ const log = (line) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()
 
 let queue = Promise.resolve();
 const serial = (run) => { const p = queue.then(run, run); queue = p.catch(() => {}); return p; };
+/** Misma cola para otras acciones que pelean por el foco (p. ej. traer VS Code al frente, vscode.mjs). */
+export const enColaTeclado = serial;
 
 function liveVsSession(id) {
   const s = collectSessions({ hours: 72 }).sessions.find((x) => x.session_id === id);

@@ -13,6 +13,7 @@ import { openViewer } from "./viewer.js";
 import { TOKEN, loadPerms, initPerms } from "./perms.js";
 import { openVs } from "./abrir.js";
 import { setRowsSource, terminarSesion } from "./sesion-proyecto.js";
+import { initVscode } from "./vscode.js";
 
 const state = {
   data: null,
@@ -446,6 +447,7 @@ $("#scrim").addEventListener("click", () => { closeDrawer(); closeSettings(); })
 $("#drawer [data-close]").addEventListener("click", closeDrawer);
 $("#btn-hoy").addEventListener("click", openDay);
 $("#btn-help").addEventListener("click", () => $("#dlg-help").showModal());
+initVscode();
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });
   if (settings.notify.enabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();

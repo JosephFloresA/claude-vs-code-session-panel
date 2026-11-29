@@ -218,7 +218,7 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
 |---|---|
 | El navegador dice que no puede conectar | `powershell -ExecutionPolicy Bypass -File scripts\panel.ps1 -Action Start` |
 | «Enviar» no llega al chat | `scripts\panel.ps1 -Action Install` (crea el atajo que falta) |
-| VS Code desapareció pero sigue en el Administrador de tareas | `powershell -ExecutionPolicy Bypass -File scripts\reiniciar-vscode.ps1` |
+| VS Code se escondió y no se puede sacar, o desapareció pero sigue en el Administrador de tareas | Botón **VS Code** de la barra: «Traer al frente» y, si no basta, «Reiniciar VS Code». Sin panel: `powershell -ExecutionPolicy Bypass -File scripts\reiniciar-vscode.ps1` |
 | Quiero ver qué está usando el panel | Abre `http://127.0.0.1:7820/api/diagnostico` |
 
 Más casos en [problemas conocidos](problemas-conocidos.md). Los registros quedan en

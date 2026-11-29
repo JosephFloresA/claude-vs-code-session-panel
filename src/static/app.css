@@ -865,3 +865,20 @@ dialog [hidden] { display: none !important; }
   background: color-mix(in srgb, var(--nc, var(--amber)) 12%, transparent); border-left: 2px solid var(--nc, var(--amber)); border-radius: 0 5px 5px 0; cursor: pointer; }
 .pj-chatnote > svg { flex: none; margin-top: 2px; color: var(--nc, var(--amber)); }
 .pj-chatnote > span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Dialogo «VS Code»: rescatar un VS Code oculto o fantasma (static/vscode.js) */
+dialog.vs { width: min(620px, 92vw); }
+.vs-body { padding: 14px 20px; max-height: 60vh; overflow: auto; font-size: 13.5px; }
+.vs-body p { margin: 0 0 10px; }
+.vs-body pre { white-space: pre-wrap; font: 12px/1.5 var(--mono); }
+.vs-diag { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.dot.green { background: var(--green); } .dot.amber { background: var(--amber); } .dot.red { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+.vs-wins { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.vs-wins li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-top: 1px solid var(--line); }
+.vs-wins li:first-child { border-top: 0; }
+.vs-wins li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-wins li.bad span:last-child { color: var(--amber); }
+.vs-warn { display: flex; gap: 6px; align-items: flex-start; color: var(--amber); }
+.vs-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.vs-actions .btn.danger { color: var(--red); }
+.vs-actions .btn.danger.primary { background: var(--red); color: #fff; border-color: var(--red); }
