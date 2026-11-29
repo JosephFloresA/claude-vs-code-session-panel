@@ -332,17 +332,20 @@ export function estadoSesion(sid) {
 export async function refrescar() { await tick(); }
 
 // ---------- consolidacion de la ficha («Terminar sesion») ----------
-const FICHA_SYSTEM = `Eres el escribano de un pseudoproyecto de trabajo. Mantienes al dia la FICHA del proyecto (su estado vivo) a partir de la bitacora de un hilo recien actualizada. Escribes en espanol, conciso, con datos literales. Nunca inventas ni deduces.`;
+const FICHA_SYSTEM = `Eres el escribano de un pseudoproyecto de trabajo. Mantienes al dia la FICHA del proyecto (su estado vivo) a partir de la bitacora de un hilo recien actualizada o de lo ultimo de la conversacion principal del proyecto. Escribes en espanol, conciso, con datos literales. Nunca inventas ni deduces.`;
 
-function buildFichaPrompt({ project, hilo, ficha, hiloMd, fecha }) {
-  return `Proyecto: ${project} · Hilo recien actualizado: ${hilo} · Fecha: ${fecha}
+/** fuente: { tipo: "hilo", nombre, texto } (bitacora de un hilo) o { tipo: "conversacion", nombre: sid8, texto } (sesion principal sin hilo). */
+function buildFichaPrompt({ project, fuente, ficha, fecha }) {
+  const esHilo = fuente.tipo === "hilo";
+  const de = esHilo ? `el hilo ${fuente.nombre}` : `la conversacion principal (chat ${fuente.nombre})`;
+  return `Proyecto: ${project} · Fuente: ${de} · Fecha: ${fecha}
 
 REGLAS
 1. Responde SOLO con el markdown completo de la ficha actualizada. Sin explicaciones ni bloque de codigo.
-2. Si el hilo no aporta nada que cambie la ficha, responde exactamente: SIN_CAMBIOS
-3. Reescribe, no agregues al final. LIMITE DURO: ${LIMITS.ficha - 300} caracteres en total (la ficha actual tiene ${ficha.length}). La ficha es el ESTADO del proyecto, no la bitacora: no copies el relato, causas raiz ni listas de archivos del hilo (eso vive en el hilo); deja una linea por tema con el dato clave. Si te pasas, condensa lo mas antiguo.
-4. Conserva el titulo, las secciones y su orden. No borres lo que se refiere a OTROS hilos ni a otros temas que el hilo no menciona: solo integra lo nuevo de "${hilo}" y quita lo que ese hilo deja superado (bloqueos resueltos, pasos ya hechos).
-5. Actualiza: la linea "Actualizada:" (fecha ${fecha}, "consolidada por el escribano desde el hilo ${hilo}"), el estado actual, decisiones, bloqueos, proximos pasos y la fila de "${hilo}" en la tabla de Hilos (columna Estado, una frase).
+2. Si ${esHilo ? "el hilo" : "la conversacion"} no aporta nada que cambie la ficha, responde exactamente: SIN_CAMBIOS
+3. Reescribe, no agregues al final. LIMITE DURO: ${LIMITS.ficha - 300} caracteres en total (la ficha actual tiene ${ficha.length}). La ficha es el ESTADO del proyecto, no la bitacora: no copies el relato, causas raiz ni listas de archivos (eso vive en hilos y transcripciones); deja una linea por tema con el dato clave. Si te pasas, condensa lo mas antiguo.
+4. Conserva el titulo, las secciones y su orden. Las lineas de cita del encabezado (las que empiezan con ">") se copian EXACTAS, salvo la de "Actualizada:". No borres lo que se refiere a otros hilos ni a otros temas que la fuente no menciona: solo integra lo nuevo y quita lo que la fuente deja superado (bloqueos resueltos, pasos ya hechos).${esHilo ? "" : " La conversacion puede incluir charla, pruebas y pasos intermedios: quedate solo con decisiones, resultados verificados, cambios hechos (archivos, commits, IDs) y pendientes."}
+5. Actualiza: la linea "Actualizada:" (fecha ${fecha}, "consolidada por el escribano desde ${de}"), el estado actual, decisiones, bloqueos y proximos pasos.${esHilo ? ` Tambien la fila de "${fuente.nombre}" en la tabla de Hilos (columna Estado, una frase).` : " La tabla de Hilos se copia igual (puedes cambiar solo la columna Estado si la conversacion lo dice)."}
 6. La seccion "En curso / reservas" se copia EXACTA, linea por linea.
 7. Copia literal IDs, commits, ramas, rutas, tablas, cifras y fechas. Lo no confirmado, marcalo "(no confirmado)".
 
@@ -350,9 +353,33 @@ REGLAS
 ${ficha.trim()}
 </ficha_actual>
 
-<hilo_actualizado nombre="${hilo}">
-${hiloMd.trim()}
-</hilo_actualizado>`;
+<${esHilo ? `hilo_actualizado nombre="${fuente.nombre}"` : "conversacion_reciente"}>
+${fuente.texto.trim()}
+</${esHilo ? "hilo_actualizado" : "conversacion_reciente"}>`;
+}
+
+/**
+ * Sesion principal sin hilo: texto de la conversacion que la ficha todavia no integro. Parte de donde quedo la ultima
+ * consolidacion de esa sesion (state.fichas[sid]) o del ultimo TRAMO_RECIENTE de la transcripcion; se queda con los
+ * ultimos MAX_DELTA caracteres (lo mas reciente define el estado).
+ */
+export function conversacionReciente(sid, transcript) {
+  let size = 0; try { size = fs.statSync(transcript).size; } catch { return { ok: false, reason: "sin_transcripcion" }; }
+  let off = state.fichas?.[sid] ?? Math.max(0, size - TRAMO_RECIENTE);
+  let texto = "";
+  for (let i = 0; i < 200 && off < size; i++) {
+    const d = readDelta(transcript, off);
+    if (d.next <= off) break;
+    texto = (texto ? `${texto}\n` : "") + d.text;
+    if (texto.length > MAX_DELTA) texto = texto.slice(-MAX_DELTA);
+    off = d.next;
+  }
+  return { ok: true, texto, next: off, size };
+}
+function marcarFicha(sid, next) {
+  state.fichas ??= {};
+  state.fichas[sid] = next;
+  saveState();
 }
 
 /** Texto de una seccion "## <empieza por nombre>" hasta la siguiente "## " (o null). */
@@ -377,27 +404,37 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
  * Reescribe la ficha integrando el hilo indicado (Haiku, misma llamada aislada que los hilos). Salvaguardas: la
  * seccion de reservas se repone tal cual, la tabla de Hilos debe seguir teniendo todos sus hilos, no se pisa la
  * ficha si alguien la cambio mientras se resumia y se guarda copia en <proyecto>/.escriba/_ficha/.
+ * Sin hiloFile y con { transcript }: la fuente es lo reciente de la conversacion (sesion principal sin hilo).
  * Devuelve { ok, result: "escrita" | "sin_cambios", chars?, cost? } o { ok:false, reason }.
  */
-export async function consolidarFicha(project, hiloFile, { sid = "" } = {}) {
+export async function consolidarFicha(project, hiloFile, { sid = "", transcript = null } = {}) {
   if (!ESCRIBA_ON) return { ok: false, reason: "escriba_apagado" };
   const fichaPath = path.join(FLUJOS_DIR, project, "ficha.md");
-  const hiloPath = path.join(FLUJOS_DIR, project, "hilos", hiloFile);
   const t0 = Date.now();
   while ((running || ticking) && Date.now() - t0 < 240_000) await sleep(500);
   if (running || ticking) return { ok: false, reason: "escriba_ocupado" };
-  const hilo = hiloFile.replace(/\.md$/, "");
-  running = { sid: sid || "ficha", project, hilo: `${hilo} → ficha`, since: new Date().toISOString() };
+  const hilo = hiloFile ? hiloFile.replace(/\.md$/, "") : null;
+  const etiqueta = hilo ? `hilo ${hilo}` : `conversación ${sid.slice(0, 8)}`;
+  running = { sid: sid || "ficha", project, hilo: `${hilo ?? "(principal)"} → ficha`, since: new Date().toISOString() };
   try {
-    let ficha, hiloMd, mtime0;
+    let ficha, mtime0, fuente, conv = null;
     try { ficha = fs.readFileSync(fichaPath, "utf8").replace(/\r/g, ""); mtime0 = fs.statSync(fichaPath).mtimeMs; } catch { return { ok: false, reason: "sin_ficha" }; }
-    try { hiloMd = fs.readFileSync(hiloPath, "utf8").replace(/\r/g, ""); } catch { return { ok: false, reason: "sin_hilo" }; }
+    if (hilo) {
+      try { fuente = { tipo: "hilo", nombre: hilo, texto: fs.readFileSync(path.join(FLUJOS_DIR, project, "hilos", hiloFile), "utf8").replace(/\r/g, "") }; }
+      catch { return { ok: false, reason: "sin_hilo" }; }
+    } else {
+      if (!transcript) return { ok: false, reason: "sin_fuente" };
+      conv = conversacionReciente(sid, transcript);
+      if (!conv.ok) return { ok: false, reason: conv.reason };
+      if (conv.texto.trim().length < 200) { marcarFicha(sid, conv.next); return { ok: true, result: "sin_cambios", cost: 0, nada: true }; }
+      fuente = { tipo: "conversacion", nombre: sid.slice(0, 8), texto: conv.texto };
+    }
     const fecha = new Date().toLocaleString("sv-SE", { timeZone: "America/Santiago" }).slice(0, 16);
     const limpiar = (t) => { let s = t.trim().replace(/^```(?:markdown|md)?\s*\n/, "").replace(/\n```\s*$/, "").trim(); const k = s.indexOf("# Ficha"); return k > 0 ? s.slice(k) : s; };
-    const r = await runClaude(buildFichaPrompt({ project, hilo, ficha, hiloMd, fecha }), FICHA_SYSTEM, 300_000);
+    const r = await runClaude(buildFichaPrompt({ project, fuente, ficha, fecha }), FICHA_SYSTEM, 300_000);
     if (!r.ok) return { ok: false, reason: "modelo", error: r.error };
     const out = r.text.trim();
-    if (out === "SIN_CAMBIOS") return { ok: true, result: "sin_cambios", cost: r.cost };
+    if (out === "SIN_CAMBIOS") { if (conv) marcarFicha(sid, conv.next); return { ok: true, result: "sin_cambios", cost: r.cost }; }
     let md = limpiar(out);
     // Se paso del limite: una pasada de condensacion sobre su propia salida.
     if (md.length > LIMITS.ficha && md.startsWith("# ")) {
@@ -420,7 +457,8 @@ export async function consolidarFicha(project, hiloFile, { sid = "" } = {}) {
     let mtime1 = 0; try { mtime1 = fs.statSync(fichaPath).mtimeMs; } catch {}
     if (mtime1 !== mtime0) return { ok: false, reason: "ficha_cambio" };
     backup(project, "_ficha.md", ficha);
-    writeFichaEscriba(project, md + "\n", `desde hilo ${hilo}${sid ? ` · chat ${sid.slice(0, 8)}` : ""} · ${md.length} caracteres · US$ ${r.cost.toFixed(4)}`);
+    writeFichaEscriba(project, md + "\n", `desde ${etiqueta}${sid && hilo ? ` · chat ${sid.slice(0, 8)}` : ""} · ${md.length} caracteres · US$ ${r.cost.toFixed(4)}`);
+    if (conv) marcarFicha(sid, conv.next);
     return { ok: true, result: "escrita", chars: md.length, over: md.length > LIMITS.ficha, cost: r.cost };
   } finally {
     running = null;

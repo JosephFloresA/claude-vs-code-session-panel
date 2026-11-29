@@ -26,15 +26,15 @@ function inner(r) {
   if (!a) return `<span class="muted small">${icon("layers", { size: 13 })}Proyecto…</span>`;
   if (a.project) {
     const live = !!r.pid && r.entrypoint === "claude-vscode";
-    const puedeGuardar = !!a.hilo && CFG.escriba;
+    const puedeGuardar = CFG.escriba;
     return `${icon("layers", { size: 13 })}<span class="sp-lbl">Proyecto</span><b>${esc(a.title ?? a.project)}</b>
-      ${a.hilo ? `<span class="sp-hilo">${icon("branch", { size: 12 })}${esc(a.hilo)}</span>` : `<span class="muted small">sin hilo (el escribano no la resume)</span>`}
+      ${a.hilo ? `<span class="sp-hilo">${icon("branch", { size: 12 })}${esc(a.hilo)}</span>` : `<span class="muted small">sin hilo (al terminar, va directo a la ficha)</span>`}
       <span class="muted small" title="${esc(VIA[a.via] ?? "")}">· ${esc(a.via === "asignada" ? "asignada" : a.via === "origen" ? "sesión origen" : a.via === "us" ? "por US" : "por nombre")}</span>
       <span class="spacer"></span>
       <button class="btn ghost small" data-spassign>${icon("pencil", { size: 12 })}Cambiar</button>
       ${a.via === "asignada" ? `<button class="btn ghost small" data-spunassign title="Quitar la asignación">${icon("x", { size: 12 })}</button>` : ""}
       <button class="btn small ${puedeGuardar ? "" : "disabled"}" data-spsave="${live ? "cerrar" : "solo"}" ${puedeGuardar ? "" : "disabled"}
-        title="${puedeGuardar ? (live ? "El escribano guarda lo pendiente en el hilo, actualiza la ficha y luego se cierra la pestaña en VS Code" : "El escribano guarda lo pendiente en el hilo y actualiza la ficha") : "Asígnale un hilo para que el escribano la guarde"}">
+        title="${puedeGuardar ? `${live ? "Cierra la pestaña en VS Code y después el escribano " : "El escribano "}${a.hilo ? "guarda lo pendiente en el hilo y actualiza la ficha" : "integra la conversación en la ficha"}` : "El escribano está apagado"}">
         ${icon("check", { size: 12 })}${live ? "Guardar y cerrar" : "Guardar"}</button>`;
   }
   const sug = a.sugerencias ?? [];
@@ -102,49 +102,58 @@ function dialogo(r, pre = {}) {
   };
 }
 
-const PASO = { inicio: "Preparando", hilo: "1/3 Guardando la conversación en el hilo", ficha: "2/3 Actualizando la ficha", cerrar: "3/3 Cerrando la pestaña en VS Code" };
+const PASO = { inicio: "Preparando", cerrar: "Cerrando la pestaña en VS Code", hilo: "Guardando la conversación en el hilo", ficha: "Actualizando la ficha" };
 const WHY_CLOSE = { no_tab: "no encontré su pestaña", ambiguous: "hay dos pestañas activas con el mismo título", still_open: "la pestaña siguió abierta",
   no_vscode: "VS Code no está abierto", not_open: "ya no estaba abierta", keyboard_disabled: "el teclado está desactivado en este perfil", no_close_button: "la pestaña no expone su botón de cerrar" };
 const enCurso = new Set();
 
 /**
- * «Terminar»: la persona da por terminada la sesión. En el servidor (flujos/terminar.mjs): 1) el escribano guarda lo
- * pendiente en el hilo, 2) integra el hilo en la ficha, 3) cierra la pestaña en VS Code y archiva la sesión.
- * Sin proyecto/hilo, primero abre el diálogo de asignación. cerrar=false: solo guarda (hilo + ficha).
+ * «Terminar»: la persona da por terminada la sesión. En el servidor (flujos/terminar.mjs), desde el 2026-11-27:
+ * 1) cierra la pestaña en VS Code y la archiva (al instante), 2) guarda desde la transcripción: con hilo, hilo y luego
+ * ficha; sin hilo (sesión principal), la conversación va directo a la ficha; sin proyecto, solo se cierra.
+ * cerrar=false: solo guarda.
  */
 export async function terminarSesion(r, { cerrar = true } = {}) {
   if (enCurso.has(r.session_id)) { toast("Ya se está terminando esta sesión", "rotate"); return; }
   if (!DATA) await refresh(true);
-  const a = DATA?.asignaciones?.[r.session_id];
-  if (!a?.project || !a?.hilo) {
-    toast(a?.project ? "Elige un hilo para esta sesión: el escribano guarda en un hilo" : "Primero asígnala a un proyecto y un hilo", "layers");
-    dialogo(r); return;
-  }
+  const a = DATA?.asignaciones?.[r.session_id] ?? {};
   const live = !!r.pid && r.entrypoint === "claude-vscode";
-  const pasos = [`1. El escribano guarda lo pendiente de la conversación en el hilo «${a.hilo}».`,
-    `2. Actualiza la ficha de «${a.title ?? a.project}» con ese hilo.`,
-    cerrar && live ? "3. Cierra la pestaña en VS Code y la archiva en el panel." : cerrar ? "3. La archiva en el panel (ya no está abierta en VS Code)." : null].filter(Boolean);
+  if (!a.project && !cerrar) { toast("Sin proyecto no hay dónde guardarla: asígnala primero", "layers"); dialogo(r); return; }
+  const proy = a.title ?? a.project;
+  const pasos = [
+    cerrar && live ? "Cierra la pestaña en VS Code ahora y la archiva en el panel." : cerrar ? "La archiva en el panel (ya no está abierta en VS Code)." : null,
+    a.project && a.hilo ? `Después, el escribano guarda lo pendiente en el hilo «${a.hilo}» y actualiza la ficha de «${proy}» (unos 2 a 4 min, en segundo plano).` : null,
+    a.project && !a.hilo ? `Después, el escribano integra lo reciente de la conversación en la ficha de «${proy}» (unos 2 min, en segundo plano).` : null,
+    !a.project ? "No tiene proyecto: no se guarda en ninguna ficha (la transcripción queda disponible)." : null,
+  ].filter(Boolean).map((t, i) => `${i + 1}. ${t}`);
   const aviso = r.state === "trabajando" ? "\n\n⚠ Claude todavía está trabajando en esta sesión: si la cierras, se corta." : "";
-  if (!window.confirm(`¿Terminar «${r.title}»?\n\n${pasos.join("\n")}${aviso}\n\nSi falla el paso 1 o el 2, no se cierra nada.`)) return;
+  if (!window.confirm(`¿Terminar «${r.title}»?\n\n${pasos.join("\n")}${aviso}`)) return;
   enCurso.add(r.session_id);
   try {
     const q = await post("/api/flujos/sesion/terminar", { session: r.session_id, cerrar });
-    if (!q.ok) { toast(`No se pudo iniciar (${q.reason})`, "alert"); if (/sin_(hilo|proyecto)|hilo_no_existe/.test(q.reason)) dialogo(r); return; }
-    let st = q, last = "";
+    if (!q.ok) { toast(`No se pudo iniciar (${q.reason})`, "alert"); return; }
+    let st = q, last = "", avisoCierre = false;
     const t0 = Date.now();
     while (!st.fin && Date.now() - t0 < 12 * 60_000) {
-      const msg = `${PASO[st.paso] ?? st.paso}${st.detalle ? ` · ${st.detalle}` : ""}…`;
-      if (msg !== last) { toast(msg, "rotate"); last = msg; }
-      await new Promise((ok) => setTimeout(ok, 2500));
+      if (!avisoCierre && st.cerrar_result) {
+        avisoCierre = true;
+        const c = st.cerrar_result;
+        toast(c.ok ? "Pestaña cerrada. Guardando en segundo plano…" : `No se cerró la pestaña (${WHY_CLOSE[c.reason] ?? c.reason}): ciérrala con Ctrl+F4. Sigo guardando…`, c.ok ? "check" : "alert");
+        last = "";
+      } else {
+        const msg = `${PASO[st.paso] ?? st.paso}${st.detalle ? ` · ${st.detalle}` : ""}…`;
+        if (msg !== last) { toast(msg, "rotate"); last = msg; }
+      }
+      await new Promise((ok) => setTimeout(ok, 2000));
       try { st = await (await fetch(`/api/flujos/sesion/${r.session_id}/terminar`, { cache: "no-store" })).json(); } catch {}
     }
-    if (!st.fin) { toast("Sigue en curso en el servidor; revisa en unos minutos.", "alert"); return; }
-    if (st.paso === "error") { toast(`No se terminó: ${st.error}`, "alert"); return; }
-    const ficha = st.ficha_result?.result === "sin_cambios" ? "la ficha no necesitaba cambios" : "ficha actualizada";
-    if (!st.cerrar) { toast(`Guardado en «${a.hilo}» y ${ficha}.`, "check"); return; }
+    if (!st.fin) { toast("El guardado sigue en el servidor; revisa en unos minutos.", "alert"); return; }
     const c = st.cerrar_result;
-    if (!st.live || c?.ok) toast(`Listo: hilo «${a.hilo}» guardado, ${ficha}${st.live ? " y pestaña cerrada" : ""}.`, "check");
-    else toast(`Hilo guardado y ${ficha}. No se cerró la pestaña (${WHY_CLOSE[c?.reason] ?? c?.reason ?? "sin respuesta"}): ciérrala con Ctrl+F4.`, "alert");
+    const cierre = !st.cerrar ? "" : !st.live ? "Archivada" : c?.ok ? "Pestaña cerrada" : `Pestaña NO cerrada (${WHY_CLOSE[c?.reason] ?? c?.reason ?? "sin respuesta"}; Ctrl+F4)`;
+    if (st.paso === "error") { toast(`${cierre ? `${cierre}, pero ` : ""}no se guardó: ${st.error}. Pulsa «Terminar» otra vez para reintentar el guardado.`, "alert"); return; }
+    const ficha = st.ficha_result?.result === "sin_cambios" ? "la ficha no necesitaba cambios" : "ficha actualizada";
+    const guardado = st.modo === "hilo" ? `hilo «${st.hilo}» guardado y ${ficha}` : st.modo === "ficha" ? `conversación integrada: ${ficha}` : "sin proyecto: no se guardó en ninguna ficha";
+    toast(`${cierre ? `${cierre}; ` : ""}${guardado}.`, cierre.startsWith("Pestaña NO") ? "alert" : "check");
   } finally { enCurso.delete(r.session_id); refresh(true); }
 }
 

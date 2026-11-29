@@ -178,8 +178,9 @@ para empezar un chat nuevo con solo lo necesario.
 2. Asigna tus chats a un hilo (el panel sugiere a cuál pertenece cada chat).
 3. El **escribano** (un modelo barato, Haiku) lee lo nuevo de cada chat asignado y actualiza su hilo solo. Cuesta
    fracciones de centavo por pasada.
-4. Cuando terminas una línea de trabajo, **Terminar** guarda lo último en el hilo, actualiza la ficha y cierra la
-   pestaña.
+4. Cuando terminas una línea de trabajo, **Terminar** cierra la pestaña al instante y, en segundo plano, guarda lo
+   último en el hilo y actualiza la ficha. En la sesión principal de un proyecto (sin hilo), la conversación va
+   directo a la ficha. Sin proyecto, solo cierra.
 5. Para retomar otro día: abre un chat nuevo y pídele que lea la ficha (y el hilo que toque). No necesitas reabrir la
    conversación gigante.
 

@@ -355,7 +355,7 @@ function renderDetailInner(r, host, { prevTl, scroll }) {
           ${ibtn(r.archived ? "unarchive" : "archive", r.archived ? "unarchive" : "archive", r.archived ? "Desarchivar" : "Archivar", "a")}
           ${ibtn("copy", "copy", `Copiar claude --resume ${r.session_id}`, "c")}
           <button class="btn ghost icon readbtn" data-act="read" title="${reading ? "Salir del modo lectura (f o Esc)" : "Modo lectura: conversación a pantalla completa (f)"}" aria-label="Modo lectura">${icon(reading ? "minimize" : "maximize")}</button>
-          <button class="btn" data-act="terminar" title="Terminé con esta sesión: guarda la conversación en su hilo, actualiza la ficha del proyecto${r.pid && r.entrypoint === "claude-vscode" ? " y cierra la pestaña en VS Code" : ""}">${icon("flag")}Terminar</button>
+          <button class="btn" data-act="terminar" title="Terminé con esta sesión: ${r.pid && r.entrypoint === "claude-vscode" ? "cierra la pestaña en VS Code al instante y después " : ""}guarda la conversación en su hilo o directo en la ficha del proyecto">${icon("flag")}Terminar</button>
           <a class="btn primary" href="${esc(r.open_url)}" data-act="open" title="Abrir en VS Code (Enter en la lista)">${icon("external")}VS Code</a>
         </div>
       </div>
