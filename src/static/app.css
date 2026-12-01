@@ -710,6 +710,7 @@ mark { background: color-mix(in srgb, var(--amber) 40%, transparent); color: var
 .pj-res.stale { background: var(--hover); opacity: .85; }
 .pj-hrow { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; font-size: 13px; cursor: pointer; min-width: 0; }
 .pj-hrow:hover, .pj-hrow.on { background: var(--hover); }
+.pj-chatlist { max-height: 460px; overflow-y: auto; }   /* «sueltos»: todos los chats del índice */
 .pj-hrow .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pj-size { display: inline-block; width: 46px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; flex: none; vertical-align: middle; }
 .pj-size i { display: block; height: 100%; background: var(--accent); }

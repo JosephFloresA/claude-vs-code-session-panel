@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CLAUDE_HOME } from "../config.mjs";
-import { collectSessions } from "../core.mjs";
+import { collectSessions, openUrl } from "../core.mjs";
 import { FLUJOS_DIR, SUELTOS, listFlujos, mapaAsignadas } from "./modelo.mjs";
 import { writeArchivosEscriba } from "./cambios.mjs";
 
@@ -80,6 +80,19 @@ export function completarMapa(mapa, items) {
   const i = mapa.indexOf("## Posibles proyectos");
   const linea = `- **Sin agrupar** (${falta.length}): ${falta.map((x) => `\`${x}\``).join(", ")}\n`;
   return i < 0 ? `${mapa.trimEnd()}\n${linea}` : `${mapa.slice(0, i).trimEnd()}\n${linea}\n${mapa.slice(i)}`;
+}
+
+/** Quita del mapa los chats que ya no estan en el indice (y los grupos que quedan vacios). */
+export function podarMapa(mapa, items) {
+  const ids = new Set(Object.keys(items).map((s) => s.slice(0, 8)));
+  return mapa.split("\n").map((l) => {
+    const tiene = [...l.matchAll(/`([0-9a-f]{8})`/g)].map((m) => m[1]);
+    if (!tiene.length) return l;
+    const quedan = tiene.filter((x) => ids.has(x));
+    if (!quedan.length) return null;
+    if (quedan.length === tiene.length) return l;
+    return l.replace(/(`[0-9a-f]{8}`(, )?)+\s*$/, quedan.map((x) => `\`${x}\``).join(", ")).replace(/\(\d+\)/, `(${quedan.length})`);
+  }).filter((l) => l !== null).join("\n");
 }
 
 export function armarFicha(items, mapa, fecha = hoy()) {
@@ -267,7 +280,11 @@ export async function pasoSueltos(sessions, flujos, deps) {
   const indice = armarIndice(state.items, "");
   const fi = firma(indice);
   if (fi !== state.indice_firma) {
-    writeArchivosEscriba(SUELTOS, [{ rel: "hilos/indice.md", text: armarIndice(state.items) }], "resumen_escriba", `índice · ${Object.keys(state.items).length} chats`);
+    // La ficha se pone al dia en el mismo commit: conteo y el ultimo mapa por tema (sin los que salieron, los nuevos
+    // en «Sin agrupar») o, si aun no hay, por repo. El mapa por tema nuevo llega despues.
+    const mapa = completarMapa(state.mapa ? podarMapa(state.mapa, state.items) : mapaPorRepo(state.items), state.items);
+    writeArchivosEscriba(SUELTOS, [{ rel: "hilos/indice.md", text: armarIndice(state.items) }, { rel: "ficha.md", text: armarFicha(state.items, mapa) }],
+      "resumen_escriba", `índice · ${Object.keys(state.items).length} chats`);
     state.indice_firma = fi; guardar();
   }
   // Mapa: cuando el indice cambio, sin chats por resumir o cada FICHA_CADA_MS como mucho.
@@ -280,7 +297,7 @@ export async function pasoSueltos(sessions, flujos, deps) {
         cost = r.cost ?? 0;
         const t = r.ok ? r.text.trim().replace(/^```(?:markdown|md)?\s*\n/, "").replace(/\n```\s*$/, "") : "";
         const k = t.indexOf("## Mapa por tema");
-        if (k >= 0 && t.includes("## Posibles proyectos") && t.length - k <= MAPA_MAX) mapa = t.slice(k);
+        if (k >= 0 && t.includes("## Posibles proyectos") && t.length - k <= MAPA_MAX) mapa = state.mapa = t.slice(k);
       } finally { deps.ocupar(null); }
       llamo = true;
     }
@@ -290,6 +307,20 @@ export async function pasoSueltos(sessions, flujos, deps) {
     Object.assign(state, { ficha_firma: fi, ficha_at: Date.now() }); guardar();
   }
   return llamo;
+}
+
+/**
+ * Chats de «sueltos» para la vista Proyectos: los de 7 dias (con su estado vivo) mas todos los del indice, con tema
+ * y resumen. recientes = p.chats de listFlujos.
+ */
+export function chatsSueltos(recientes = []) {
+  const vistos = new Set(recientes.map((c) => c.session_id));
+  const con = (c) => { const it = state.items[c.session_id]; return it ? { ...c, tema: it.tema ?? null, resumen: it.resumen ?? null } : c; };
+  const viejos = Object.entries(state.items).filter(([sid]) => !vistos.has(sid)).map(([sid, it]) => ({
+    session_id: sid, title: it.titulo || sid.slice(0, 8), state: "cerrada", alive: false, open_url: openUrl(sid), last_activity: it.fecha ?? null,
+    hilo: null, first_prompt: clip(it.first_prompt, 160), note: null, note_kind: null, via: "suelto", via_us: null, tema: it.tema ?? null, resumen: it.resumen ?? null,
+  }));
+  return [...recientes.map(con), ...viejos].sort((a, b) => (b.alive - a.alive) || String(b.last_activity ?? "").localeCompare(String(a.last_activity ?? "")));
 }
 
 /** Para la vista Proyectos y la CLI. */

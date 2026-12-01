@@ -71,6 +71,12 @@ test("armado: índice ordenado, ficha con tabla de hilos, mapa completo y respal
   assert.match(S.mapaPorRepo(items), /\*\*repo1\*\* \(2\): Permisos UC — `aaaaaaaa`, `bbbbbbbb`/);
 });
 
+test("podarMapa: saca los chats que ya no están y los grupos vacíos", () => {
+  const items = { [id("a")]: {}, [id("c")]: {} };
+  const m = "## Mapa por tema\n- **Uno** (2): x — `aaaaaaaa`, `bbbbbbbb`\n- **Dos** (1): y — `dddddddd`\n- **Tres** (1): z — `cccccccc`\n\n## Posibles proyectos\n- (ninguno)";
+  assert.equal(S.podarMapa(m, items), "## Mapa por tema\n- **Uno** (1): x — `aaaaaaaa`\n- **Tres** (1): z — `cccccccc`\n\n## Posibles proyectos\n- (ninguno)");
+});
+
 test("leerLinea y listos", () => {
   assert.deepEqual(S.leerLinea('ok {"tema": "Wiki ADO", "resumen": "leyó la página"}'), { tema: "Wiki ADO", resumen: "leyó la página" });
   assert.equal(S.leerLinea("SIN_CAMBIOS"), "SIN_CAMBIOS");
@@ -109,6 +115,10 @@ test("pasoSueltos: resume un chat, escribe el índice y después el mapa en la f
   assert.match(llamadas[0], /<primer_mensaje>\npregunta suelta/);
   const ind = fs.readFileSync(path.join(DIR, SUELTOS, "hilos", "indice.md"), "utf8");
   assert.match(ind, /`22222222` \| repo1 \| Pregunta suelta \| respondió la duda \|/);
+  // La ficha se actualizó con el índice (mapa por repo mientras no llega el de tema).
+  assert.match(fs.readFileSync(path.join(DIR, SUELTOS, "ficha.md"), "utf8"), /\*\*1 chats sueltos\*\*[\s\S]*\*\*repo1\*\* \(1\)/);
+  // La vista muestra los del índice aunque no estén en la ventana de 7 días.
+  assert.deepEqual(S.chatsSueltos([]).map((c) => [c.session_id, c.tema]), [[id(2), "Pregunta suelta"]]);
   // Siguiente pasada: nada por resumir -> el mapa.
   await S.pasoSueltos(sessions, listFlujos(sessions), deps);
   assert.equal(llamadas.length, 2);

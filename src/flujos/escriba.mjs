@@ -19,7 +19,7 @@ import { ESCRIBA } from "../config.mjs";
 import { collectSessions } from "../core.mjs";
 import { FLUJOS_DIR, LIMITS, listFlujos } from "./modelo.mjs";
 import { releaseReserva, writeFichaEscriba, writeHiloEscriba } from "./cambios.mjs";
-import { estadoSueltos, pasoSueltos } from "./sueltos.mjs";
+import { chatsSueltos, estadoSueltos, pasoSueltos } from "./sueltos.mjs";
 
 export const ESCRIBA_ON = ESCRIBA.on;
 const MODEL = ESCRIBA.model;
@@ -483,6 +483,8 @@ export function annotate(flujos) {
       passes: items.reduce((a, it) => a + (it.passes ?? 0), 0), forced: items.some((it) => forced.has(it.sid)),
     };
   }
+  // «sueltos»: todos los chats del indice, no solo los de 7 dias.
+  for (const p of flujos.projects) if (p.sueltos) p.chats = chatsSueltos(p.chats);
   flujos.escriba = { on: ESCRIBA_ON, model: MODEL, running, sueltos: estadoSueltos() };
   return flujos;
 }
