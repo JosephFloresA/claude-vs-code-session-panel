@@ -27,7 +27,7 @@
  *   POST /api/abrir                               { url, send }   chat de Claude Code en VS Code (flujos/abrir.mjs)
  */
 import path from "node:path";
-import { collectSessions } from "../core.mjs";
+import { collectSessions, esIncognito } from "../core.mjs";
 import { FLUJOS_DIR, SLUG, listFlujos, read } from "../flujos/modelo.mjs";
 import { archiveHilo, asignarSesion, createHilo, createProyecto, desasignarSesion, desvincularHistoria, moveHilo, parseWorkItemId,
   releaseReserva, restaurar, saveHilo, setEtiquetas, vincularHistoria, vincularHistorias } from "../flujos/cambios.mjs";
@@ -115,13 +115,14 @@ export function register(router) {
   });
   router.post("/api/flujos/asignar", (c) => {
     const sid = String(c.body.session ?? "").toLowerCase();
+    const s = sesiones7d().find((x) => x.session_id === sid);
+    if (esIncognito(s)) return c.json(200, { ok: false, reason: "incognito" });   // no deja rastro: no entra a proyectos
     let hilo = c.body.hilo || null;
     if (c.body.nuevo_hilo) {
       const r = createHilo(c.body.project, c.body.nuevo_hilo, c.body.objetivo ?? "");
       if (!r.ok) return c.json(200, { ...r, paso: "crear_hilo" });
       hilo = String(c.body.nuevo_hilo).trim();
     }
-    const s = sesiones7d().find((x) => x.session_id === sid);
     const r = asignarSesion(c.body.project, sid, hilo, { titulo: s?.title ?? "" });
     if (r.ok && hilo && s?.transcript_path) r.escriba = sembrar(sid, { project: c.body.project, hilo, transcript: s.transcript_path, reciente: !!c.body.reciente });
     c.json(200, r);

@@ -151,12 +151,12 @@ function detailHtml(p) {
           </div>`).join("")}
       </section>
       <section class="pj-card">
-        <h4>${icon("message", { size: 14 })}Chats del proyecto <span class="muted small">(últimos 7 días)</span></h4>
-        ${(p.chats ?? []).length ? p.chats.filter((c, i) => i < 8 || c.note || c.note_kind).map((c) => `<div class="pj-hrow pj-chatrow" data-chatpanel="${esc(c.session_id)}" title="Ver el chat aquí · ${esc(c.first_prompt)}">
-            <span class="dot ${c.alive ? c.state : "cerrada"}"></span><b class="pj-ct">${esc(c.title ?? c.session_id.slice(0, 8))}</b>
-            <span class="muted small">${c.via === "asignada" ? `${icon("check", { size: 11 })}asignada · ` : ""}${c.via_us ? `por AB#${c.via_us}` : c.hilo ? `hilo ${esc(c.hilo)}` : "sin hilo"} ·${c.alive ? esc(STATE_LABEL[c.state] ?? c.state) : esc(ago(c.last_activity))}</span><span class="spacer"></span>
+        <h4>${icon("message", { size: 14 })}Chats del proyecto <span class="muted small">${p.sueltos ? `(todos los del índice · ${(p.chats ?? []).length})` : "(últimos 7 días)"}</span></h4>
+        ${(p.chats ?? []).length ? `<div class="${p.sueltos ? "pj-chatlist" : ""}">${p.chats.filter((c, i) => p.sueltos || i < 8 || c.note || c.note_kind).map((c) => `<div class="pj-hrow pj-chatrow" data-chatpanel="${esc(c.session_id)}" title="${c.resumen ? `${esc(c.resumen)} · ` : ""}Ver el chat aquí · ${esc(c.first_prompt)}">
+            <span class="dot ${c.alive ? c.state : "cerrada"}"></span><b class="pj-ct">${esc(c.tema && c.tema !== "(sin resumir)" ? c.tema : c.title ?? c.session_id.slice(0, 8))}</b>
+            <span class="muted small">${c.via === "asignada" ? `${icon("check", { size: 11 })}asignada · ` : ""}${p.sueltos ? `${esc(c.session_id.slice(0, 8))}` : c.via_us ? `por AB#${c.via_us}` : c.hilo ? `hilo ${esc(c.hilo)}` : "sin hilo"} ·${c.alive ? esc(STATE_LABEL[c.state] ?? c.state) : esc(ago(c.last_activity))}</span><span class="spacer"></span>
             ${c.open_url ? `<a class="btn ghost icon" href="${esc(c.open_url)}" data-vsonly title="Abrir en ${esc(L)}">${icon("external")}</a>` : ""}
-          </div>${c.note || c.note_kind ? notaLinea(c, "pj-chatnote") : ""}`).join("") : `<div class="muted">Ningún chat está en este proyecto. Asígnalos desde la Bandeja (barra «Proyecto» de cada sesión) o usa «Retomar proyecto».</div>`}
+          </div>${c.note || c.note_kind ? notaLinea(c, "pj-chatnote") : ""}`).join("")}</div>` : `<div class="muted">Ningún chat está en este proyecto. Asígnalos desde la Bandeja (barra «Proyecto» de cada sesión) o usa «Retomar proyecto».</div>`}
       </section>
       ${historiasCard(p)}
       <section class="pj-card">

@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CLAUDE_HOME, FLUJOS_DIR, LIMITS, RESERVA_VENCE_H as STALE_H } from "../config.mjs";
-import { openUrl, summarizeTranscript } from "../core.mjs";
+import { esIncognito, openUrl, summarizeTranscript } from "../core.mjs";
 
 export { FLUJOS_DIR, LIMITS };
 export const SLUG = /^[\w.-]+$/;
@@ -108,6 +108,15 @@ function sessionInfo(prefix, sessions) {
   return { session_id: s.session_id, title: s.title, state: s.state, alive: !!s.pid, open_url: s.open_url, last_activity: s.last_activity };
 }
 
+/** Proyecto especial que reune los chats sin proyecto (su indice lo escribe flujos/sueltos.mjs). */
+export const SUELTOS = "sueltos";
+
+function chatRow(s, { hilo, via, via_us }) {
+  return { session_id: s.session_id, title: s.title ?? s.auto_title, state: s.state, alive: !!s.pid, open_url: s.open_url,
+    last_activity: s.last_activity, hilo, first_prompt: String(s.first_prompt ?? "").slice(0, 160),
+    note: s.note ?? null, note_kind: s.note_kind ?? null, via, via_us };
+}
+
 export function listFlujos(sessions = []) {
   let dirs = [];
   try { dirs = fs.readdirSync(FLUJOS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory() && SLUG.test(d.name) && !d.name.startsWith(".")); } catch {}
@@ -150,7 +159,9 @@ export function listFlujos(sessions = []) {
       return hs.find((h) => !/^cerrad/i.test(String(h.estado ?? "").trim())) ?? hs[0] ?? null;
     };
     const chats = [];
-    for (const s of sessions) {
+    // «sueltos» no busca por nombre ni por US: recibe lo que ningun otro proyecto tomo (se arma al final).
+    for (const s of d.name === SUELTOS ? [] : sessions) {
+      if (esIncognito(s)) continue;
       const sid = s.session_id.toLowerCase();
       const asig = asignadas.get(sid);
       if (asig && asig.project !== d.name) continue;
@@ -159,10 +170,8 @@ export function listFlujos(sessions = []) {
       const origen = asig ? null : origenDe(sid);
       if (!asig && !origen && !slugRe.test(fp) && !porUs) continue;
       const hilo = asig ? hilos.find((h) => h.name === asig.hilo) : origen ?? hilos.find((h) => new RegExp(`\\b${h.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(fp));
-      chats.push({ session_id: s.session_id, title: s.title ?? s.auto_title, state: s.state, alive: !!s.pid, open_url: s.open_url,
-        last_activity: s.last_activity, hilo: hilo?.name ?? null, first_prompt: fp.slice(0, 160),
-        note: s.note ?? null, note_kind: s.note_kind ?? null,
-        via: asig ? "asignada" : origen ? "origen" : slugRe.test(fp) ? "nombre" : "us", via_us: asig || origen || slugRe.test(fp) ? null : porUs });
+      chats.push(chatRow(s, { hilo: hilo?.name ?? null,
+        via: asig ? "asignada" : origen ? "origen" : slugRe.test(fp) ? "nombre" : "us", via_us: asig || origen || slugRe.test(fp) ? null : porUs }));
     }
     chats.sort((a, b) => (b.alive - a.alive) || Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
     for (const h of hilos) {
@@ -180,6 +189,16 @@ export function listFlujos(sessions = []) {
       // AB# que la ficha o los hilos mencionan y aun no estan vinculados: sugerencias para «Vincular».
       us_detectadas: [...new Set([ficha, ...hilos.map((h) => h.markdown)].flatMap(abIds))].filter((id) => !usIds.has(id)).slice(0, 12),
     });
+  }
+  // «sueltos»: los chats que ningun proyecto tomo (ni por asignacion, nombre, US ni sesion origen), salvo incógnito.
+  const sp = projects.find((p) => p.slug === SUELTOS);
+  if (sp) {
+    const tomadas = new Set(projects.filter((p) => p !== sp).flatMap((p) => p.chats.map((c) => c.session_id)));
+    sp.chats = sessions.filter((s) => !tomadas.has(s.session_id) && !esIncognito(s)
+      && (asignadas.get(s.session_id.toLowerCase())?.project ?? SUELTOS) === SUELTOS)
+      .map((s) => chatRow(s, { hilo: null, via: asignadas.has(s.session_id.toLowerCase()) ? "asignada" : "suelto", via_us: null }))
+      .sort((a, b) => (b.alive - a.alive) || Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
+    sp.sueltos = true;
   }
   projects.sort((a, b) => (b.reservas.filter((r) => !r.stale).length - a.reservas.filter((r) => !r.stale).length)
     || Date.parse(b.ficha_mtime ?? 0) - Date.parse(a.ficha_mtime ?? 0));

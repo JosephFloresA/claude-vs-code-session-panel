@@ -11,7 +11,8 @@
 import path from "node:path";
 import { DEPRIORITIZED_REPOS, FLUJOS_DIR, STOPWORDS } from "../config.mjs";
 import { locate } from "../workspace.mjs";
-import { abIds, norm } from "./modelo.mjs";
+import { esIncognito } from "../core.mjs";
+import { SUELTOS, abIds, norm } from "./modelo.mjs";
 
 const PALABRA = /[\p{L}\p{N}_]{5,}/gu;
 // Palabras demasiado comunes para distinguir proyectos (+ config.stopwords).
@@ -75,11 +76,14 @@ function puntuar(s, f) {
 export function asignaciones(sessions, flujos) {
   const out = {};
   const dueno = new Map();
+  // «sueltos» recibe todo lo que nadie tomo: no cuenta como dueño (salvo asignacion a mano) para que sigan las sugerencias.
   for (const p of flujos.projects) for (const c of p.chats ?? []) {
+    if (p.slug === SUELTOS && c.via !== "asignada") continue;
     if (!dueno.has(c.session_id) || c.via === "asignada") dueno.set(c.session_id, { project: p.slug, title: p.title, hilo: c.hilo, via: c.via });
   }
-  const perfiles = flujos.projects.map(perfil);
+  const perfiles = flujos.projects.filter((p) => p.slug !== SUELTOS).map(perfil);
   for (const s of sessions) {
+    if (esIncognito(s)) { out[s.session_id] = { project: null, incognito: true, sugerencias: [] }; continue; }
     const d = dueno.get(s.session_id);
     if (d) { out[s.session_id] = d; continue; }
     const sug = perfiles.map((f) => puntuar(s, f)).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3);

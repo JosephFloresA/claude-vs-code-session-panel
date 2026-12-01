@@ -366,6 +366,21 @@ export function writeFichaEscriba(project, markdown, detalle = "") {
   registrar({ accion: "consolidar_ficha", actor: "escriba", proyecto: project, detalle, rutas: [p] });
 }
 
+/** Escritura del escribano de «sueltos» (sueltos.mjs): varios archivos del proyecto en un solo commit. */
+export function writeArchivosEscriba(project, archivos, accion, detalle = "") {
+  if (!SLUG.test(String(project ?? "")) || String(project).startsWith(".")) return { ok: false, reason: "parametros" };
+  const rutas = [];
+  for (const { rel, text } of archivos) {
+    if (!/^(ficha\.md|hilos\/[\w.-]+\.md)$/.test(rel)) continue;
+    const p = path.join(FLUJOS_DIR, project, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text, "utf8");
+    rutas.push(p);
+  }
+  if (rutas.length) registrar({ accion, actor: "escriba", proyecto: project, detalle, rutas });
+  return { ok: true, rutas };
+}
+
 /** Restaura una ficha o un hilo a su contenido en un commit (queda como un cambio nuevo, no reescribe la historia). */
 export async function restaurar(hash, archivo, { actor = "panel" } = {}) {
   const m = String(archivo ?? "").match(/^([\w.-]+)\/(ficha\.md|proyecto\.json|hilos\/[\w.-]+\.md)$/);

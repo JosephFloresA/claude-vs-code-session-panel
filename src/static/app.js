@@ -14,6 +14,7 @@ import { TOKEN, loadPerms, initPerms } from "./perms.js";
 import { openVs } from "./abrir.js";
 import { setRowsSource, terminarSesion } from "./sesion-proyecto.js";
 import { initVscode } from "./vscode.js";
+import { initIncognito } from "./incognito.js";
 import { initPanelCli, accionPanel, enviarPanel, responderPanel, seguirEnVivo } from "./panel-cli.js";
 import { esPanel, esOtro, AVISO_OTRO } from "./ui.js";
 
@@ -466,6 +467,7 @@ $("#drawer [data-close]").addEventListener("click", closeDrawer);
 $("#btn-hoy").addEventListener("click", openDay);
 $("#btn-help").addEventListener("click", () => $("#dlg-help").showModal());
 initVscode();
+initIncognito();
 initPanelCli({ current: () => current(), load: () => load(), openChat: (id) => ctx.openChat(id), rows: () => state.data?.sessions ?? [] });
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });

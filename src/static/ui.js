@@ -105,6 +105,7 @@ export function badges(r, { pin = true } = {}) {
   if (r.conflicts?.length) h += `<span class="pill conflict" title="Otra sesión editó los mismos archivos">${icon("alert", { size: 13 })}conflicto</span>`;
   else if (r.repo_choques?.length) h += `<span class="pill esperando" title="Otra sesión abierta edita el mismo repo (${esc(r.repo_choques.map((c) => c.repo).join(", "))}): comparten árbol de trabajo y rama">${icon("branch", { size: 13 })}mismo repo</span>`;
   if (pin && r.pinned) h += `<span class="pill pinned" title="Fijada">${icon("pin", { size: 13 })}fijada</span>`;
+  if (r.incognito) h += `<span class="pill" title="Incógnito: no entra a proyectos ni al escribano; se borra al cerrarla">${icon("incognito", { size: 13 })}incógnito</span>`;
   if (esOtro(r)) h += `<span class="pill" title="${esc(AVISO_OTRO)}">${icon("terminal", { size: 13 })}otro proceso</span>`;
   if (esPanel(r)) h += `<span class="pill panelpill" title="Corre con el CLI de Claude (claude -p) en segundo plano, no en VS Code${r.panel?.vivo ? "" : ". Proceso dormido: tu próximo mensaje lo retoma"}">${icon("terminal", { size: 13 })}CLI${r.panel?.vivo ? "" : " · dormida"}</span>`;
   if (r.dos_duenos) h += `<span class="pill conflict" title="Corre con el CLI y también está abierta en VS Code: dos procesos sobre la misma sesión parten la conversación. Cierra una.">${icon("alert", { size: 13 })}dos dueños</span>`;

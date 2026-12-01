@@ -23,7 +23,7 @@ import { FLUJOS_DIR, HISTORIAL_ON } from "../config.mjs";
 const ACTORES = new Set(["panel", "escriba", "chat", "sistema"]);
 const IGNORE = [
   "# Generado por el panel de sesiones (flujos/historial.mjs)",
-  ".escriba.json", ".escriba.json.tmp", ".ado.json", ".ado.json.tmp", "*/.escriba/", ".historial/", "*.tmp", "Thumbs.db", "Desktop.ini", "",
+  ".escriba.json", ".escriba.json.tmp", ".sueltos.json", ".sueltos.json.tmp", ".ado.json", ".ado.json.tmp", "*/.escriba/", ".historial/", "*.tmp", "Thumbs.db", "Desktop.ini", "",
 ].join("\n");
 const BASE = ["-c", "core.quotepath=off", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"];
 
