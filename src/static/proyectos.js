@@ -263,7 +263,7 @@ function instruccionesHtml(p) {
     <h4>${icon("shield", { size: 14 })}Instrucciones del proyecto</h4>
     ${i.exists ? `<div class="muted small">${i.chars.toLocaleString("es-CL")} / ${max.toLocaleString("es-CL")} caracteres${i.mtime ? ` · ${esc(ago(i.mtime))}` : ""}${i.over ? " · <b>sobre el límite</b>" : ""}</div>
       <div class="muted small">Los prompts de chats nuevos del proyecto las citan.</div>`
-      : `<div class="muted small">Sin instrucciones. Escribe aquí las reglas fijas (convenciones, qué no tocar, cómo probar): no se pierden al consolidar la ficha.</div>`}
+      : `<div class="muted small">Sin instrucciones. Se llenan solas con las reglas que digas en los chats («siempre…», «no toques…»); para partir ya, pulsa Escribir y luego «Proponer».</div>`}
     <div><button class="btn" data-insedit>${icon("pencil")}${i.exists ? "Editar" : "Escribir instrucciones"}</button></div>
   </section>`;
 }

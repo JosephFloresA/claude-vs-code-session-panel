@@ -54,7 +54,7 @@ flowchart LR
 | `escalamiento.mjs` | Tarea verificable: corre un comando de verificación al terminar cada turno de una sesión CLI y, si falla, sube un peldaño (esfuerzo, después modelo) y le pasa la salida a Claude. |
 | `costos.mjs` | Caché por sesión (vigente, por vencer, cuánto cuesta volver y cada mensaje) y análisis del mes (`/api/costos`). Supuestos medidos: caché de 1 h, ~10 llamadas por mensaje, costo de una llamada ≈ 2× su lectura de caché. |
 | `permisos.mjs`, `teclado.mjs`, `*.ps1` | Aprobar, enviar y cerrar pestañas con UI Automation; una sola cola para no pelear por el foco. |
-| `flujos/` | Proyectos: `modelo` (lectura), `cambios` (escrituras), `historial` (git), `escriba` (resúmenes con `claude -p`), `sugerir`, `abrir`, `terminar`, `ado`. |
+| `flujos/` | Proyectos: `modelo` (lectura), `cambios` (escrituras), `historial` (git), `escriba` (resúmenes con `claude -p`), `aprendizajes` (No repetir y Reglas aprendidas), `sugerir`, `abrir`, `terminar`, `ado`. |
 | `http/base.mjs`, `rutas/*.mjs` | Enrutador mínimo, cuerpo con límite, token en los POST; rutas agrupadas por área. |
 | `static/`, `dashboard.html` | Front sin build. |
 

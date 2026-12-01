@@ -72,7 +72,7 @@ export function readMeta(slug) {
 }
 /** Avisos por proyecto: normal = los del navegador; turnos = además cada vez que un chat termina; solo_input = solo cuando te necesita. */
 export const AVISOS = ["normal", "turnos", "solo_input"];
-/** Reglas fijas del proyecto (no las reescribe el escribano). Se citan en los prompts de chats nuevos. */
+/** Reglas fijas del proyecto. El escribano solo AGREGA a «## Reglas aprendidas»; el resto es a mano. Se citan en los prompts de chats nuevos. */
 export const INSTRUCCIONES_FILE = "instrucciones.md";
 const SID_RE = /^[0-9a-f-]{36}$/i;
 const AB = /\bAB#(\d{4,7})\b/g;

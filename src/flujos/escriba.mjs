@@ -9,7 +9,9 @@
  *
  * Estado: <flujos>/.escriba.json  ·  Copias previas: <flujos>/<proyecto>/.escriba/<hilo>/<fecha>.md (ultimas 10)
  * Cada escritura queda ademas en el historial git de flujos/ con actor "escriba" (cambios.writeHiloEscriba).
- * Cuando no hay hilos por resumir, mantiene el indice de los chats sin proyecto (flujos/sueltos.mjs).
+ * Con menos prioridad que los hilos, lee los chats de cada proyecto para sus aprendizajes (aprendizajes.mjs): errores
+ * de la sesion principal -> «No repetir» de la ficha; reglas que dijo el usuario -> «Reglas aprendidas» de
+ * instrucciones.md. Cuando no queda nada de eso, mantiene el indice de los chats sin proyecto (flujos/sueltos.mjs).
  * Configuracion: config.ESCRIBA (PANEL_SCRIBE=0 o scribe.enabled=false lo apaga; scribe.model, scribe.claudeExe, scribe.cwd).
  */
 import { spawn } from "node:child_process";
@@ -17,8 +19,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { ESCRIBA } from "../config.mjs";
 import { collectSessions } from "../core.mjs";
-import { FLUJOS_DIR, LIMITS, listFlujos } from "./modelo.mjs";
-import { releaseReserva, writeFichaEscriba, writeHiloEscriba } from "./cambios.mjs";
+import { FLUJOS_DIR, INSTRUCCIONES_FILE, LIMITS, SUELTOS, listFlujos } from "./modelo.mjs";
+import { releaseReserva, writeArchivosEscriba, writeFichaEscriba, writeHiloEscriba } from "./cambios.mjs";
+import { APRENDIZAJES_SYSTEM, PROPONER_SYSTEM, SECCION_REGLAS, aplicarNoRepetir, aplicarReglas, buildAprendizajesPrompt,
+  buildProponerPrompt, limpiarPropuesta, parseAprendizajes, vinetas } from "./aprendizajes.mjs";
 import { chatsSueltos, estadoSueltos, pasoSueltos } from "./sueltos.mjs";
 
 export const ESCRIBA_ON = ESCRIBA.on;
@@ -27,6 +31,8 @@ const CLAUDE = ESCRIBA.claude;
 const CWD = ESCRIBA.cwd;      // carpeta vacia: no hay CLAUDE.md de proyecto
 const STATE_FILE = path.join(FLUJOS_DIR, ".escriba.json");
 const TICK_MS = 20_000, IDLE_S = 60, MIN_BYTES = 400, MAX_DELTA = 60_000, BACKOFF_MS = 5 * 60_000, KEEP = 10;
+// Aprendizajes: una pasada cada ~APR_MIN_BYTES de transcripcion (o al cerrarse el chat), para no gastar en cada turno.
+const APR_MIN_BYTES = 40_000;
 const BUSY_STATES = new Set(["trabajando", "necesita_input"]);
 
 let state = loadState();
@@ -277,7 +283,8 @@ export async function tick() {
     }
     if (changed) saveState();
     if (next) { forced.delete(next.sid); await processOne(next); }
-    // Sin hilos por resumir: el indice de los chats sin proyecto (sueltos.mjs).
+    else if (await pasoAprendizajes(flujos, sessions)) { /* una pasada de aprendizajes por tick */ }
+    // Sin hilos ni aprendizajes pendientes: el indice de los chats sin proyecto (sueltos.mjs).
     else await pasoSueltos(sessions, flujos, { runClaude, readDelta, ocupar: (r) => { running = r; } });
   } catch (e) {
     state.last_error = String(e?.message ?? e); saveState();
@@ -472,6 +479,143 @@ export async function consolidarFicha(project, hiloFile, { sid = "", transcript 
   } finally {
     running = null;
   }
+}
+
+// ---------- aprendizajes: «No repetir» (principal) y «Reglas aprendidas» (todos los chats del proyecto) ----------
+const hoy = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Santiago" }).slice(0, 10);
+
+/** Lee la transcripcion desde offset hasta el final (los ultimos MAX_DELTA caracteres si es mas). */
+function leerDesde(transcript, offset) {
+  let size = 0; try { size = fs.statSync(transcript).size; } catch { return null; }
+  let off = offset, texto = "";
+  for (let i = 0; i < 200 && off < size; i++) {
+    const d = readDelta(transcript, off);
+    if (d.next <= off) break;
+    texto = (texto ? `${texto}\n` : "") + d.text;
+    if (texto.length > MAX_DELTA) texto = texto.slice(-MAX_DELTA);
+    off = d.next;
+  }
+  return { texto, next: off, size };
+}
+
+/**
+ * Una pasada de aprendizajes para un chat: lee lo nuevo desde state.aprend[sid], pide a Haiku los errores (solo la
+ * principal) y las reglas explicitas, y escribe ficha y/o instrucciones en un solo commit del escribano.
+ * Devuelve { ok, result: "escrito" | "sin_cambios" | "nada", no_repetir?, reglas?, cost? } o { ok:false, reason }.
+ */
+async function aprenderChat({ sid, project, hilo, transcript }) {
+  state.aprend ??= {};
+  const it = state.aprend[sid] ??= { project, offset: 0 };
+  const d = leerDesde(transcript, it.offset ?? 0);
+  if (!d) return { ok: false, reason: "sin_transcripcion" };
+  Object.assign(it, { project, hilo: hilo ?? null, size: d.size });
+  if (d.texto.trim().length < 200) { it.offset = d.next; saveState(); return { ok: true, result: "nada" }; }
+  const base = path.join(FLUJOS_DIR, project);
+  const fichaPath = path.join(base, "ficha.md"), instrPath = path.join(base, INSTRUCCIONES_FILE);
+  const leer = (p) => { try { return { text: fs.readFileSync(p, "utf8").replace(/\r/g, ""), mtime: fs.statSync(p).mtimeMs }; } catch { return { text: null, mtime: 0 }; } };
+  const f0 = leer(fichaPath), i0 = leer(instrPath);
+  if (f0.text == null) return { ok: false, reason: "sin_ficha" };
+  const principal = !hilo;
+  const fecha = hoy();
+  const r = await runClaude(buildAprendizajesPrompt({ project, sid, principal, noRepetir: vinetas(f0.text, "No repetir"),
+    reglas: vinetas(i0.text ?? "", SECCION_REGLAS), texto: d.texto, fecha }), APRENDIZAJES_SYSTEM, 180_000);
+  it.last_try = new Date().toISOString();
+  if (!r.ok) { Object.assign(it, { status: "error", error: r.error, retry_at: Date.now() + BACKOFF_MS }); saveState(); return { ok: false, reason: "modelo", error: r.error }; }
+  it.cost_usd = Math.round(((it.cost_usd ?? 0) + r.cost) * 1e6) / 1e6;
+  const a = parseAprendizajes(r.text);
+  if (!a.ok) { Object.assign(it, { status: "error", error: a.reason, retry_at: Date.now() + BACKOFF_MS }); saveState(); return { ok: false, reason: a.reason }; }
+  const archivos = [], det = [];
+  const ficha1 = principal ? aplicarNoRepetir(f0.text, a.no_repetir) : null;
+  if (ficha1) { archivos.push({ rel: "ficha.md", text: ficha1.endsWith("\n") ? ficha1 : `${ficha1}\n` }); det.push(`no repetir ${a.no_repetir.length}`); }
+  const instr1 = a.reglas.length ? aplicarReglas(i0.text, a.reglas, { project, fecha, sid, max: LIMITS.instrucciones }) : null;
+  if (instr1) { archivos.push({ rel: INSTRUCCIONES_FILE, text: instr1.text }); det.push(`${instr1.agregadas} regla(s)`); }
+  if (archivos.length) {
+    // Otro escritor cambio los archivos mientras se resumia: se rehace en la proxima pasada (no se mueve el offset).
+    if (leer(fichaPath).mtime !== f0.mtime || leer(instrPath).mtime !== i0.mtime) {
+      Object.assign(it, { status: "reintento", error: "cambio en disco" }); saveState(); return { ok: false, reason: "cambio_en_disco" };
+    }
+    if (ficha1) backup(project, "_ficha.md", f0.text);
+    writeArchivosEscriba(project, archivos, "aprendizajes", `chat ${sid.slice(0, 8)} · ${det.join(" · ")} · US$ ${r.cost.toFixed(4)}`);
+  }
+  Object.assign(it, { offset: d.next, status: "ok", error: null, retry_at: null, last_run: new Date().toISOString(),
+    result: archivos.length ? "escrito" : "sin_cambios", ultimo: det.join(" · ") || null });
+  saveState();
+  return { ok: true, result: archivos.length ? "escrito" : "sin_cambios", no_repetir: ficha1 ? a.no_repetir.length : 0, reglas: instr1?.agregadas ?? 0, cost: r.cost };
+}
+
+/** Elige el chat de proyecto con mas aprendizaje pendiente y hace una pasada. true si proceso uno. */
+async function pasoAprendizajes(flujos, sessions) {
+  state.aprend ??= {};
+  const byId = new Map(sessions.map((s) => [s.session_id, s]));
+  const createdMs = Date.parse(state.aprend_desde ??= new Date().toISOString());
+  let best = null, changed = false;
+  for (const p of flujos.projects) {
+    if (p.slug === SUELTOS || p.archivado) continue;
+    for (const c of p.chats ?? []) {
+      const s = byId.get(c.session_id);
+      if (!s?.transcript_path) continue;
+      let size = 0; try { size = fs.statSync(s.transcript_path).size; } catch { continue; }
+      let it = state.aprend[c.session_id];
+      if (!it) {
+        // Chats que ya existian al encender esto: se parte desde el final (lo anterior lo integra «Terminar» si se pide).
+        const started = Date.parse(s.started_at ?? s.last_activity ?? 0);
+        it = state.aprend[c.session_id] = { project: p.slug, offset: started && started >= createdMs ? 0 : size };
+        changed = true;
+      }
+      const pending = size - (it.offset ?? 0);
+      const idle = (Date.now() - Date.parse(s.last_activity ?? 0)) / 1000;
+      const listo = (!it.retry_at || Date.now() > it.retry_at) &&
+        (!s.pid ? pending >= MIN_BYTES * 5 : pending >= APR_MIN_BYTES && !BUSY_STATES.has(s.state) && idle >= IDLE_S);
+      if (listo && (!best || pending > best.pending)) best = { sid: c.session_id, project: p.slug, hilo: c.hilo ?? null, transcript: s.transcript_path, pending };
+    }
+  }
+  if (changed) saveState();
+  if (!best) return false;
+  running = { sid: best.sid, project: best.project, hilo: `${best.hilo ?? "(principal)"} → aprendizajes`, since: new Date().toISOString() };
+  try { await aprenderChat(best); } finally { running = null; }
+  return true;
+}
+
+/** «Terminar»: pasada de aprendizajes de esa sesion sin esperar el umbral (espera el turno del escribano). */
+export async function aprenderSesion(sid, { project, hilo = null, transcript } = {}) {
+  if (!ESCRIBA_ON) return { ok: false, reason: "escriba_apagado" };
+  if (!sid || !project || !transcript) return { ok: false, reason: "parametros" };
+  const t0 = Date.now();
+  while ((running || ticking) && Date.now() - t0 < 240_000) await sleep(500);
+  if (running || ticking) return { ok: false, reason: "escriba_ocupado" };
+  state.aprend ??= {};
+  // Sesion nunca vista: se toma el ultimo tramo (lo mismo que mira la consolidacion de la ficha).
+  if (!state.aprend[sid]) {
+    let size = 0; try { size = fs.statSync(transcript).size; } catch {}
+    state.aprend[sid] = { project, offset: Math.max(0, size - TRAMO_RECIENTE) };
+  }
+  running = { sid, project, hilo: `${hilo ?? "(principal)"} → aprendizajes`, since: new Date().toISOString() };
+  try { return await aprenderChat({ sid, project, hilo, transcript }); } finally { running = null; }
+}
+
+/** «Proponer»: borrador de instrucciones.md desde la ficha, los hilos y las instrucciones actuales. No guarda nada. */
+export async function proponerInstrucciones(project) {
+  if (!ESCRIBA_ON) return { ok: false, reason: "escriba_apagado" };
+  const base = path.join(FLUJOS_DIR, project);
+  let ficha; try { ficha = fs.readFileSync(path.join(base, "ficha.md"), "utf8").replace(/\r/g, ""); } catch { return { ok: false, reason: "sin_ficha" }; }
+  let actual = ""; try { actual = fs.readFileSync(path.join(base, INSTRUCCIONES_FILE), "utf8").replace(/\r/g, ""); } catch {}
+  let hilos = [];
+  try {
+    hilos = fs.readdirSync(path.join(base, "hilos")).filter((f) => f.endsWith(".md"))
+      .map((f) => { const p = path.join(base, "hilos", f); return { nombre: f.replace(/\.md$/, ""), texto: fs.readFileSync(p, "utf8").replace(/\r/g, ""), m: fs.statSync(p).mtimeMs }; })
+      .sort((a, b) => b.m - a.m).slice(0, 6);
+  } catch {}
+  const t0 = Date.now();
+  while ((running || ticking) && Date.now() - t0 < 240_000) await sleep(500);
+  if (running || ticking) return { ok: false, reason: "escriba_ocupado" };
+  running = { sid: "instrucciones", project, hilo: "→ propuesta de instrucciones", since: new Date().toISOString() };
+  try {
+    const r = await runClaude(buildProponerPrompt({ project, ficha, hilos, actual, max: LIMITS.instrucciones }), PROPONER_SYSTEM, 240_000);
+    if (!r.ok) return { ok: false, reason: "modelo", error: r.error };
+    const markdown = limpiarPropuesta(r.text, project);
+    if (markdown.length < 80) return { ok: false, reason: "respuesta_no_valida" };
+    return { ok: true, markdown, chars: markdown.length, cost: r.cost };
+  } finally { running = null; }
 }
 
 /** Agrega a cada hilo el estado del escribano (para la vista Proyectos). */

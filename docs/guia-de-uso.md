@@ -194,7 +194,14 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
   ✓✓, solo cuando sus PR se completan, o tras 7 días sin actividad. El punto rojo en la lista cuenta los que te esperan.
 - **Próximos pasos con ▶**: arranca un paso como hilo nuevo, con nombre y objetivo ya puestos.
 - **Instrucciones del proyecto** (`instrucciones.md`): reglas fijas (convenciones, qué no tocar, cómo probar). No es el
-  estado y no se pierde al consolidar la ficha. Los chats nuevos del proyecto las reciben en su primer mensaje.
+  estado y no se pierde al consolidar la ficha. Los chats nuevos del proyecto las reciben en su primer mensaje. Se llenan
+  solas: cuando dices en un chat una regla que vale para después («siempre…», «no toques…», «usa X», «no, eso no»), el
+  escribano la agrega a la sección **Reglas aprendidas**, con fecha y chat, sin tocar lo que escribiste a mano. Para un
+  proyecto que ya existe, **Proponer** (en el editor) arma un borrador con la ficha y los hilos; se guarda solo si lo
+  apruebas.
+- **No repetir** (en la ficha): errores e intentos fallidos que sirven a cualquier chat del proyecto. Los de un hilo van
+  a su sección «Errores y lo que se probó»; los de la sesión principal (sin hilo) los anota el escribano mientras
+  trabajas, sin esperar a «Terminar».
 - **Uso del mes**: cuánto costó cada proyecto e hilo (equivalente a la API).
 - **Avisos y perfil** del proyecto: elige si sus chats avisan como siempre, en cada turno o solo cuando te necesitan, y
   qué modelo se sugiere para sus chats nuevos.
