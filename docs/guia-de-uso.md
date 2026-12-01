@@ -207,6 +207,46 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
   qué modelo se sugiere para sus chats nuevos.
 - **Archivar**: oculta el proyecto y silencia sus avisos; se recupera desde el chip «Archivados».
 
+## Desde el celular (Wi-Fi de casa)
+
+Con el celular en el **mismo Wi-Fi** que el PC puedes abrir el panel en su navegador: ver quién te espera, leer, responder y
+aprobar.
+
+1. En el PC: **Ajustes › Celular** y prende «Acceso desde el celular». Muestra la dirección, p. ej. `http://192.168.1.34:7820`.
+2. Pulsa **Emparejar celular** y escanea el QR con la cámara. El código sirve una sola vez y vence en 5 minutos.
+3. Listo: ese celular queda emparejado 90 días. En la misma pestaña ves los dispositivos y puedes **revocar** uno.
+
+Desde el celular el panel abre su **versión para el celular** (`/m`), hecha aparte del panel de escritorio y pensada
+para una mano. Abajo hay tres pestañas:
+
+- **Inicio**: lo que **te necesita**, con la acción en la misma tarjeta: Aprobar o Rechazar un permiso (con el comando a
+  la vista y un aviso si es riesgoso), elegir la opción de una pregunta o responder rápido («Sí, dale», «Sigue»…) a una
+  sesión que terminó preguntándote algo. Debajo, lo que está **trabajando** y lo que espera **tu turno**. El número rojo
+  de la pestaña cuenta lo que te necesita.
+- **Chats**: todas las sesiones, con filtro. Al tocar una se ve como una app de mensajería: tus mensajes a la derecha,
+  las respuestas a la izquierda, los pasos de herramientas plegados, el permiso pendiente sobre la caja de respuesta y
+  respuestas rápidas. **⋯** muestra estado, repo, modelo, contexto y los archivos que generó (se abren en el celular).
+- **Proyectos**: estado, **▶ Retomar proyecto** y cuatro pestañas: Pasos (▶ arranca un próximo paso como hilo nuevo),
+  Hilos (se leen completos, con **▶ Seguir este hilo**), Chats y Ficha.
+
+Arriba, **🔎** busca en todas las conversaciones y **⋯** abre VS Code (estado, traer al frente, reiniciar: avisa qué
+turnos se cortarían), Actualizar y **Versión completa**. **＋** lanza una sesión nueva, que corre en el PC con el CLI de
+Claude: eliges qué hacer, la carpeta y el tipo de tarea (sugiere modelo y esfuerzo).
+
+Responder o aprobar una sesión de **VS Code** desde el celular funciona si VS Code puede traer esa pestaña al frente en el
+PC; si estaba mostrando otra y no lo logra, avisa «VS Code estaba mostrando otra pestaña» y no escribe nada. Las sesiones
+que corre el panel (CLI) no dependen de VS Code.
+
+Si el celular no carga la página: la red de Windows debe ser **Privada** (Configuración › Red › Wi-Fi) y el firewall debe
+dejar pasar el puerto. La primera vez Windows puede preguntar si Node.js puede usar redes privadas: acepta. Si no
+pregunta, en PowerShell como administrador:
+
+```powershell
+New-NetFirewallRule -DisplayName "Claude Session Panel (Wi-Fi)" -Direction Inbound -Protocol TCP -LocalPort 7820 -Profile Private -Action Allow
+```
+
+No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel se aprueban permisos.
+
 ## Atajos de teclado
 
 | Tecla | Acción |
@@ -226,7 +266,8 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
 
 ## Privacidad
 
-- Todo queda **en tu equipo**. El panel solo escucha en `127.0.0.1`: nadie más en la red puede abrirlo.
+- Todo queda **en tu equipo**. El panel solo escucha en `127.0.0.1`: nadie más en la red puede abrirlo. Salvo que
+  prendas **Ajustes › Celular**: entonces lo abren, en tu Wi-Fi, solo los celulares que emparejaste con el QR.
 - Lee las conversaciones que Claude Code ya guarda en tu carpeta `~/.claude`. No las envía a ningún lado.
 - **No lo compartas como servidor** ni lo expongas en la red: vería todas tus conversaciones. Cada persona instala el
   suyo.

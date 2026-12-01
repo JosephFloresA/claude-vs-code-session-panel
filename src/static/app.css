@@ -973,3 +973,7 @@ button.pj-ovhead:hover { color: var(--text-2); }
 .pj-ajustes select { max-width: 100%; font-size: 12px; }
 .pj-archbar { padding: 4px 10px; }
 .pj-item.pj-arch { opacity: .6; }
+
+/* Ajustes › Celular: QR de emparejamiento (src/lan.mjs) */
+.lan-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 6px 0 10px; }
+.lan-qr svg { width: 220px; height: 220px; border-radius: 8px; flex: none; }

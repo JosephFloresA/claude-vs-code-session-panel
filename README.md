@@ -114,6 +114,10 @@ Para ver la configuración efectiva: <http://127.0.0.1:7820/api/diagnostico>.
 ## Seguridad y privacidad
 
 - Solo escucha en `127.0.0.1` y exige `Host: 127.0.0.1|localhost` (protección contra DNS rebinding).
+- Excepción opcional, apagada por defecto: **Ajustes › Celular** lo abre también en la IP privada del Wi-Fi de casa. Ahí
+  cada pedido, también las lecturas, exige un dispositivo emparejado con un QR de un solo uso (vence en 5 min; cookie
+  HttpOnly de 90 días, se guarda solo su hash; revocable). Emparejar y prender o apagar solo se hace desde el PC. Va sin
+  cifrar (HTTP): úsalo en una red de confianza, no en la de una oficina ni en una pública.
 - Toda escritura (POST) exige un token aleatorio por arranque que solo va dentro del HTML del panel.
 - **No lo expongas en la red ni lo montes como servidor compartido**: lee todas tus transcripciones. Cada persona
   lo instala en su equipo.
