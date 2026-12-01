@@ -2,6 +2,13 @@
 // Tocar un elemento de la lista pasa al detalle; el botón «← Lista» vuelve. Sobre 820 px no cambia nada.
 const ANGOSTA = window.matchMedia("(max-width: 820px)");
 
+// Desde el celular (no desde el PC) el panel abre la versión para el celular, salvo que se pida la completa.
+try {
+  if (new URLSearchParams(location.search).has("completo")) sessionStorage.setItem("panel-completo", "1");
+  const enPc = ["127.0.0.1", "localhost"].includes(location.hostname);
+  if (!enPc && ANGOSTA.matches && sessionStorage.getItem("panel-completo") !== "1") location.replace("/m");
+} catch {}
+
 const volver = document.createElement("button");
 volver.className = "btn movil-volver";
 volver.type = "button";

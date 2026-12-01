@@ -1,6 +1,7 @@
 /**
  * Rutas del esqueleto: HTML del panel (con token y configuracion publica), archivos estaticos, /ver y /health.
  *   GET /                 panel HTML (se relee en cada pedido: editarlo no exige reiniciar)
+ *   GET /m                version para el celular (movil.html + static/m.js): sesiones, responder y aprobar
  *   GET /static/<archivo> front (solo nombres simples dentro de static/)
  *   GET /ver/<ruta>       archivo generado por una sesion (solo los autorizados por resolveServable)
  *   GET /api/config       configuracion publica (perfil, rutas de flujos, interruptores)
@@ -22,6 +23,7 @@ import { estadoVscode, mostrarVscode, reiniciarVscode } from "../vscode.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..");
 const HTML = path.join(ROOT, "dashboard.html");
+const HTML_MOVIL = path.join(ROOT, "movil.html");
 const STATIC = path.join(ROOT, "static");
 const MIME = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 const VIEW_MIME = {
@@ -43,6 +45,7 @@ export function register(router, { token }) {
     c.send(200, "text/html; charset=utf-8", html);
   };
   router.get("/", page);
+  router.get("/m", (c) => c.send(200, "text/html; charset=utf-8", fs.readFileSync(HTML_MOVIL, "utf8").replace("{{MONITOR_TOKEN}}", token.value)));
   router.get("/index.html", page);
   router.get("/health", (c) => c.send(200, "text/plain", "ok"));
   router.get("/api/config", (c) => c.json(200, publicConfig()));

@@ -216,7 +216,13 @@ aprobar.
 2. Pulsa **Emparejar celular** y escanea el QR con la cámara. El código sirve una sola vez y vence en 5 minutos.
 3. Listo: ese celular queda emparejado 90 días. En la misma pestaña ves los dispositivos y puedes **revocar** uno.
 
-En pantalla angosta se ve la lista o el detalle, uno a la vez; «← Lista» vuelve.
+Desde el celular se abre una **versión para el celular** (`/m`): las sesiones agrupadas (te esperan, trabajando, tu turno,
+en pausa) y, al tocar una, lo que pide (Aprobar / Rechazar / elegir opción), la conversación reciente y una caja para
+responder. «Versión completa» al pie abre el panel de escritorio.
+
+Responder o aprobar una sesión de **VS Code** desde el celular funciona si VS Code puede traer esa pestaña al frente en el
+PC; si estaba mostrando otra y no lo logra, avisa «VS Code estaba mostrando otra pestaña» y no escribe nada. Las sesiones
+que corre el panel (CLI) no dependen de VS Code.
 
 Si el celular no carga la página: la red de Windows debe ser **Privada** (Configuración › Red › Wi-Fi) y el firewall debe
 dejar pasar el puerto. La primera vez Windows puede preguntar si Node.js puede usar redes privadas: acepta. Si no
