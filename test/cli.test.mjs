@@ -142,3 +142,15 @@ test("cli: sin subcomando sigue siendo el resumen de sesiones de siempre", () =>
   assert.equal(r.code, 0);
   assert.ok(Array.isArray(r.json().sessions));
 });
+
+// ---------------- acciones sobre el panel (cli-acciones.mjs) ----------------
+test("acciones: uso incorrecto → 2; panel apagado → 1 con motivo, sin colgarse", () => {
+  assert.equal(run("responder").code, 2);
+  assert.equal(run("enviar").code, 2);
+  assert.equal(run("hilo", "demo", "hilo-a").code, 2, "falta --resuelto o --reabrir");
+  assert.equal(run("nueva", "hola").code, 2, "falta --cwd");
+  assert.equal(run("derivar", "x").code, 2);
+  const apagado = spawnSync(process.execPath, [CLI, "pendientes", "--json"], { env: { ...ENV, PANEL_PORT: "1" }, encoding: "utf8", timeout: 20_000 });
+  assert.equal(apagado.status, 1);
+  assert.equal(JSON.parse(apagado.stdout).ok, false);
+});

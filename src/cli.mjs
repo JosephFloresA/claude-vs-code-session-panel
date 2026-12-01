@@ -16,15 +16,18 @@
  *       reiniciar exige --si (corta los turnos en curso); --force reinicia aunque haya una ventana sana
  *   claude-sessions terminar <id>          «Terminar» del panel: guarda el hilo, consolida la ficha y cierra la pestaña
  *       --sin-cerrar                       guarda y consolida sin cerrar la pestaña (necesita el panel corriendo)
+ *   claude-sessions pendientes | responder | enviar | archivar | hilo | nueva | derivar
+ *                                          actúan sobre el panel en marcha (cli-acciones.mjs; las usa Jarvis)
  *   claude-sessions ayuda
  *
  * Codigos de salida: 0 ok o nada que atender · 1 error · 2 uso incorrecto · 3 hay algo que atender
  * (choques: otra sesion toca la ruta; vscode estado: oculto o fantasma).
  */
 import { collectSessions, ago, clip } from "./core.mjs";
+import { ACCIONES_CLI, accion } from "./cli-acciones.mjs";
 
 const argv = process.argv.slice(2);
-const SUB = new Set(["sesiones", "choques", "proyectos", "ficha", "vscode", "terminar", "ayuda", "help"]);
+const SUB = new Set(["sesiones", "choques", "proyectos", "ficha", "vscode", "terminar", "ayuda", "help", ...ACCIONES_CLI]);
 const sub = SUB.has(argv[0]) ? argv[0] : argv.includes("--help") || argv.includes("-h") ? "ayuda" : "sesiones";
 const args = SUB.has(argv[0]) ? argv.slice(1) : argv;
 const flag = (f) => args.includes(f);
@@ -34,7 +37,7 @@ const val = (f) => {
   return v && !v.startsWith("--") ? v : undefined;
 };
 // Posicionales: lo que no es una opcion ni el valor de una opcion con valor.
-const CON_VALOR = new Set(["--hours", "--horas", "--excluir"]);
+const CON_VALOR = new Set(["--hours", "--horas", "--excluir", "--opcion", "--cwd", "--model", "--effort", "--modo"]);
 const pos = args.filter((a, i) => !a.startsWith("--") && !CON_VALOR.has(args[i - 1]));
 const JSON_OUT = flag("--json");
 const yoId = val("--excluir") ?? process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID ?? null;
@@ -52,7 +55,7 @@ switch (sub) {
   case "ficha": await ficha(); break;
   case "vscode": await vscode(); break;
   case "terminar": await terminar(); break;
-  default: sesiones();
+  default: if (ACCIONES_CLI.includes(sub)) await accion(sub, { pos, flag, val, out, fail }); else sesiones();
 }
 
 function ayuda() {
@@ -64,6 +67,15 @@ function ayuda() {
   ficha <proyecto>                                                  texto de la ficha
   vscode [estado|mostrar|reiniciar --si [--force]]                  VS Code oculto o «fantasma»
   terminar <id> [--sin-cerrar]                                      «Terminar» del panel (necesita el panel corriendo)
+
+Acciones sobre el panel en marcha:
+  pendientes                                                        permisos y preguntas que esperan decisión
+  responder <id> --aprobar | --rechazar | --opcion "<etiqueta>"     responde un permiso o una pregunta
+  enviar <id> <texto…>                                              escribe en un chat abierto (panel o VS Code)
+  archivar <id> [--no]                                              archiva o desarchiva un chat
+  hilo <proyecto> <hilo> --resuelto | --reabrir                     marca un hilo
+  nueva <texto…> --cwd <dir> [--model m] [--effort e] [--modo m]    sesión del panel (CLI)
+  derivar <texto…> [--lanzar [--opcion N | --todas]]                el Jefe: a qué proyecto/hilo/chat va; --lanzar lo lanza
 
 Salida: 0 ok · 1 error · 2 uso incorrecto · 3 hay algo que atender (choque, VS Code oculto)
 `);

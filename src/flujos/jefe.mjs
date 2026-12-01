@@ -164,9 +164,11 @@ export function carpetaDe(slug, flujos, sessions = []) {
 /**
  * ¿Se lanza sin preguntar? Solo con la decisión del modelo, nunca para crear un proyecto, con confianza ≥ SEGURO, o
  * ≥ UMBRAL si ninguna alternativa apunta a otro proyecto existente (dudar entre hilos del mismo proyecto es menor).
+ * Escribir en un chat que está trabajando siempre se confirma.
  */
 export function automatico(decision, alts, confianza, fuente) {
   if (fuente !== "modelo" || decision.accion === "proyecto_nuevo" || decision.accion === "suelto" && confianza < SEGURO) return false;
+  if (decision.accion === "enviar_chat" && decision.chat_estado === "trabajando") return false;   // no meterse en un turno en curso sin preguntar
   if (confianza >= SEGURO) return true;
   return confianza >= UMBRAL && !alts.some((a) => a.proyecto && a.proyecto !== decision.proyecto);
 }

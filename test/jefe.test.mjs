@@ -119,3 +119,8 @@ test("tareas: 2 o más con destino propio, nunca se lanzan solas; una sola se ig
     tareas: [{ texto: "haz A", accion: "retomar", proyecto: "alertas_dch" }] }) });
   assert.equal(una.tareas.length, 0); assert.equal(una.auto, true);
 });
+
+test("automatico: escribir en un chat que está trabajando siempre se confirma", () => {
+  assert.equal(automatico({ accion: "enviar_chat", chat: "x", chat_estado: "trabajando" }, [], 0.95, "modelo"), false);
+  assert.equal(automatico({ accion: "enviar_chat", chat: "x", chat_estado: "esperando" }, [], 0.95, "modelo"), true);
+});
