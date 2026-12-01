@@ -21,7 +21,7 @@ import { CLI_SESIONES } from "../config.mjs";
 import { gestor } from "../agente.mjs";
 import { listFlujos } from "./modelo.mjs";
 import { asignaciones } from "./sugerir.mjs";
-import { consolidarFicha, estadoSesion, forceSesion, refrescar } from "./escriba.mjs";
+import { aprenderSesion, consolidarFicha, estadoSesion, forceSesion, refrescar } from "./escriba.mjs";
 
 const jobs = new Map();          // sid -> estado
 const HILO_MAX_MS = 8 * 60_000;
@@ -93,6 +93,12 @@ async function correr(job) {
       job.paso = "ficha"; job.detalle = "actualizando la ficha con la conversación";
       job.ficha_result = await consolidarFicha(job.project, null, { sid: job.sid, transcript: job.transcript });
       if (!job.ficha_result.ok) throw new Error(fallaFicha(job.ficha_result));
+    }
+    if ((job.modo === "hilo" || job.modo === "ficha") && job.transcript) {
+      // Reglas que dijo el usuario -> instrucciones.md; en la principal, tambien sus errores -> «No repetir». No es fatal.
+      job.paso = "aprendizajes"; job.detalle = "reglas y errores para los próximos chats";
+      try { job.aprendizajes_result = await aprenderSesion(job.sid, { project: job.project, hilo: job.hilo, transcript: job.transcript }); }
+      catch (e) { job.aprendizajes_result = { ok: false, reason: String(e?.message ?? e) }; }
     }
     job.paso = "listo"; job.detalle = null;
   } catch (e) {

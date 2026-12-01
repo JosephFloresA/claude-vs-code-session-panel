@@ -28,6 +28,7 @@
  *   POST /api/flujos/hilo/estado                  { project, hilo, resuelto }   marca resuelto / reabre (flujos/estados.mjs)
  *   POST /api/flujos/ajustes                      { project, archivado?, avisos?, perfil? }   proyecto.json
  *   POST /api/flujos/instrucciones                { project, markdown, mtime }  instrucciones.md (reglas fijas)
+ *   POST /api/flujos/instrucciones/proponer       { project }  borrador del escribano (no guarda)
  *   GET  /api/flujos/costos?mes=AAAA-MM           costo equivalente por proyecto e hilo (costos.mjs + asignacion de chats)
  *   GET  /api/flujos/avisos                       { sid: "turnos" | "solo_input" | "silencio" } para los avisos del navegador
  */
@@ -41,7 +42,7 @@ import { prInfo } from "../git.mjs";
 import { analizarMes } from "../costos.mjs";
 import { herencias, registrarHerencia } from "../herencia.mjs";
 import { consultar, infoDe } from "../flujos/ado.mjs";
-import { annotate, estadoSesion, forceHilo, forceSesion, sembrar } from "../flujos/escriba.mjs";
+import { annotate, estadoSesion, forceHilo, forceSesion, proponerInstrucciones, sembrar } from "../flujos/escriba.mjs";
 import { diffCommit, estadoHistorial, historial } from "../flujos/historial.mjs";
 import { asignaciones } from "../flujos/sugerir.mjs";
 import { detectarChoques } from "../choques.mjs";
@@ -167,6 +168,11 @@ export function register(router) {
     c.json(200, setAjustes(c.body.project, cambios));
   });
   router.post("/api/flujos/instrucciones", (c) => c.json(200, saveInstrucciones(c.body.project, c.body.markdown, c.body.mtime ?? null)), { limit: 80_000 });
+  router.post("/api/flujos/instrucciones/proponer", async (c) => {
+    const project = String(c.body.project ?? "");
+    if (!SLUG.test(project) || project.startsWith(".")) return c.json(400, { ok: false, reason: "parametros" });
+    c.json(200, await proponerInstrucciones(project));
+  });
   router.get("/api/flujos/costos", (c) => {
     const mes = c.query.get("mes") || new Date().toISOString().slice(0, 7);
     try { c.json(200, costosPorProyecto(mes)); }
