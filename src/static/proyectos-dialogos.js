@@ -16,23 +16,26 @@ export const api = (url, body) => fetch(url, { method: "POST", headers: { "conte
 
 // Abre un chat nuevo en VS Code con el prompt y lo envía (enviar-chat.ps1 verifica la ventana antes de pulsar
 // Enter). También lo deja en el portapapeles por si la extensión no lo recibe. Con Shift+clic solo copia.
-export async function copy(text, label, onlyCopy = false) {
+// `perfilId`: el perfil por defecto del proyecto (proyecto.json); sin él, se sugiere por el texto del prompt.
+export async function copy(text, label, onlyCopy = false, { perfilId = null } = {}) {
   let copied = true;
   try { await navigator.clipboard.writeText(text); } catch { copied = false; }
   if (onlyCopy) { if (copied) toast(`${label}: copiado.`); else window.prompt("Copia este prompt:", text); return; }
   // Preferencia: chats nuevos como sesión del panel (se confirma la carpeta en el diálogo «Nueva»).
-  if (CFG.sesiones_cli && settings.chatsEnPanel) { nuevaConTexto({ prompt: text }); return; }
+  if (CFG.sesiones_cli && settings.chatsEnPanel) { nuevaConTexto({ prompt: text, perfil: perfilId }); return; }
   // En VS Code el panel no puede fijar el modelo: dice cuál conviene para que lo pongas al empezar.
-  const p = perfil(sugerirPerfil(text).id);
+  const p = perfil(perfilId ?? sugerirPerfil(text).id);
   const tip = p.id === "general" ? "" : ` Sugerido para esta tarea: ${comoEnVsCode(p)}.`;
   openVs(`vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(text)}`, `${label}: enviado en ${L}.${tip}`, { send: true });
 }
 
 const usTxt = (p) => ((p.historias ?? []).length ? ` Historias de usuario vinculadas: ${p.historias.map((h) => `AB#${h.id}`).join(", ")}.` : "");
+// Instrucciones del proyecto (instrucciones.md): reglas fijas que todo chat nuevo del proyecto debe seguir.
+const insTxt = (p) => `${p.instrucciones?.exists ? ` Sigue las instrucciones del proyecto (${p.instrucciones.path}).` : ""} Antes de proponer, revisa «No repetir» y «Errores y lo que se probó».`;
 export const prompts = {
-  retomar: (p) => `Proyecto ${p.slug}. Lee la ficha (${p.ficha_path}) y dime en qué estamos y qué sigue.${usTxt(p)}`,
-  hilo: (p, h) => `Proyecto ${p.slug}, sigo el hilo ${h.name}. Lee la ficha y hilos/${h.file}.`,
-  nuevo: (p, n, obj) => `Proyecto ${p.slug}, hilo ${n} (nuevo). Lee la ficha (${p.ficha_path}).${obj ? ` Objetivo: ${obj}` : ""}`,
+  retomar: (p) => `Proyecto ${p.slug}. Lee la ficha (${p.ficha_path}) y dime en qué estamos y qué sigue.${insTxt(p)}${usTxt(p)}`,
+  hilo: (p, h) => `Proyecto ${p.slug}, sigo el hilo ${h.name}. Lee la ficha y hilos/${h.file}.${insTxt(p)}`,
+  nuevo: (p, n, obj) => `Proyecto ${p.slug}, hilo ${n} (nuevo). Lee la ficha (${p.ficha_path}).${insTxt(p)}${obj ? ` Objetivo: ${obj}` : ""}`,
   consolidar: (p) => `Eres la sesión principal del proyecto ${p.slug}. Consolida la ficha (${p.ficha_path}) a partir de sus hilos según la regla 4: máximo ${CFG.limits.ficha.toLocaleString("es-CL")} caracteres, contradicciones a Inconsistencias, borra reservas vencidas y actualiza la tabla Hilos.`,
   condensar: (p, h) => `Proyecto ${p.slug}: el hilo ${h.name} pasa del límite (${h.chars}/${CFG.limits.hilo.toLocaleString("es-CL")} caracteres). Condénsalo sin perder datos literales; el detalle va en "Dónde buscar detalle exacto". (Edición pedida por el usuario: excepción a la regla del escribano.)`,
 };
@@ -77,6 +80,38 @@ export function editarHilo(data, p, h, onDone) {
   force.addEventListener("click", () => save(mtime));
 }
 
+/** Editor de instrucciones.md (reglas fijas del proyecto, hasta CFG.limits.instrucciones caracteres). Vacío = borrar. */
+export function editarInstrucciones(p, text, onDone) {
+  let mtime = p.instrucciones?.mtime ?? null;
+  const max = CFG.limits.instrucciones ?? 16000;
+  const d = dialog("pjins", "pj-edit", `${dhead("note", `Instrucciones de <span class="mono">${esc(p.slug)}</span>`)}
+    <p class="muted small pjn-body">Reglas fijas que todo chat nuevo del proyecto debe seguir (convenciones, rutas, qué no tocar, cómo probar).
+      No es el estado: eso va en la ficha. El escribano no las reescribe. Los prompts de «Retomar», «Seguir hilo» y «Nuevo hilo» las citan.
+      Llegan a los chats nuevos, no a los que ya están abiertos.</p>
+    <div class="pje-body"><textarea class="mono" spellcheck="false" data-ta placeholder="- Responde en español.&#10;- Antes de editar, corre el control de choques.&#10;- Pruebas: npm test"></textarea></div>
+    <div class="pjn-err" data-err hidden></div>
+    <div class="pjn-foot"><span class="muted small" data-count></span><span class="spacer"></span>
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="button" class="btn" data-force hidden>Sobrescribir igual</button>
+      <button type="button" class="btn primary" data-save>${icon("check")}Guardar</button></div>`);
+  wireClose(d);
+  const ta = d.querySelector("[data-ta]"), err = d.querySelector("[data-err]"), cnt = d.querySelector("[data-count]"), force = d.querySelector("[data-force]");
+  ta.value = text ?? "";
+  const count = () => { const n = ta.value.length; cnt.innerHTML = `${n.toLocaleString("es-CL")} / ${max.toLocaleString("es-CL")} caracteres${n > max ? " · <b>sobre el límite</b>" : ""}`; };
+  ta.addEventListener("input", count); count(); ta.focus();
+  const save = async () => {
+    const r = await api("/api/flujos/instrucciones", { project: p.slug, markdown: ta.value, mtime });
+    if (r.ok) { d.close(); toast(r.borrado ? "Instrucciones borradas" : r.sin_cambios ? "Sin cambios" : "Instrucciones guardadas", "check"); onDone(); return; }
+    err.hidden = false;
+    if (r.reason === "cambio_en_disco") {
+      mtime = r.mtime; force.hidden = false;
+      err.textContent = "Alguien cambió instrucciones.md mientras lo editabas. «Sobrescribir igual» guarda tu texto (la otra versión queda en el historial).";
+    } else err.textContent = r.reason === "muy_largo" ? `Pasa del límite de ${max.toLocaleString("es-CL")} caracteres.` : `No se pudo guardar (${r.reason ?? "error"}).`;
+  };
+  d.querySelector("[data-save]").addEventListener("click", save);
+  force.addEventListener("click", save);
+}
+
 export function moverHilo(data, p, h, onDone) {
   const otros = data.projects.filter((x) => x.slug !== p.slug);
   const d = dialog("pjmove", "pj-small", `${dhead("layers", `Mover hilo <span class="mono">${esc(h.name)}</span>`)}
@@ -102,7 +137,14 @@ export async function sacarHilo(p, h, onDone) {
   if (r.ok) onDone();
 }
 
-export function nuevoHilo(p, onDone) {
+/** Nombre de hilo a partir de un texto («Probar auto-aceptar con un permiso real» → probar-auto-aceptar-permiso-real). */
+export function nombreHilo(texto) {
+  const vacias = new Set(["de", "del", "la", "el", "los", "las", "un", "una", "con", "y", "o", "a", "en", "para", "por", "que", "si", "al", "lo", "se"]);
+  return String(texto ?? "").replace(/\*\*|`|\[[^\]]*\]\([^)]*\)/g, " ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .split(/[^a-z0-9]+/).filter((w) => w && !vacias.has(w)).slice(0, 5).join("-").slice(0, 50).replace(/-+$/, "");
+}
+
+export function nuevoHilo(p, onDone, { nombre = "", objetivo = "" } = {}) {
   const d = dialog("pjhilo", "pj-small", `${dhead("plus", `Nuevo hilo en <span class="mono">${esc(p.slug)}</span>`)}
     <div class="pjn-body">
       <label class="pjn-f"><span>Nombre</span><input data-n class="mono" maxlength="61" placeholder="ej.: pruebas-en-mirror"><small class="muted">Minúsculas, números y guiones.</small></label>
@@ -112,7 +154,7 @@ export function nuevoHilo(p, onDone) {
     <div class="pjn-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancelar</button>
       <button type="button" class="btn primary" data-ok>${icon("plus")}Crear hilo</button></div>`);
   wireClose(d);
-  const nEl = d.querySelector("[data-n]"); nEl.focus();
+  const nEl = d.querySelector("[data-n]"); nEl.value = nombre; d.querySelector("[data-o]").value = objetivo; nEl.focus();
   nEl.addEventListener("input", () => { const v = nEl.value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9-]+/g, "-"); if (v !== nEl.value) nEl.value = v; });
   d.querySelector("[data-ok]").addEventListener("click", async (ev) => {
     const n = nEl.value.replace(/^-+|-+$/g, ""), obj = d.querySelector("[data-o]").value.trim();
@@ -122,7 +164,7 @@ export function nuevoHilo(p, onDone) {
     const r = await api("/api/flujos/hilo", { project: p.slug, name: n, objetivo: obj });
     if (!r.ok) { err.hidden = false; err.textContent = `No se pudo crear (${r.reason ?? "error"}).`; return; }
     d.close(); toast(`Hilo ${n} creado`, "check"); onDone(`${n}.md`);
-    if (d.querySelector("[data-chat]").checked) copy(prompts.nuevo(p, n, obj), `Hilo ${n}`, ev.shiftKey);
+    if (d.querySelector("[data-chat]").checked) copy(prompts.nuevo(p, n, obj), `Hilo ${n}`, ev.shiftKey, { perfilId: p.perfil });
   });
 }
 

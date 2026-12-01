@@ -4,7 +4,42 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones:
 
 ## [Sin publicar]
 
+### Corregido
+- **VS Code se abría como «[Administrator]»** tras «Reiniciar VS Code»: si el panel corría elevado (arrancado desde
+  una consola de administrador, p. ej. una terminal de un VS Code elevado), Start-Process heredaba la elevación y el
+  ciclo se repetía. Ahora `vscode.ps1` abre VS Code con `explorer.exe` (token normal) cuando está elevado,
+  `panel.ps1 Start/Restart` desde una consola elevada arranca el panel con la tarea programada (RunLevel Limited), y el
+  panel avisa al arrancar y en `/api/diagnostico` (`elevated`).
+
 ### Agregado
+- **Seguir desde la ficha hereda los atributos** (`src/herencia.mjs`): la sesión nueva recibe la nota y su tipo,
+  fijada, auto-aceptar, título propio y el proyecto/hilo de la anterior (con el escribano sembrado). El panel registra
+  la herencia (`POST /api/herencia`, `<data>/herencias.json`) y reconoce a la hija por «Continúa la sesión <8>» en su
+  primer mensaje. Vence a las 2 h.
+- **Errores y lo que se probó**: el escribano mantiene en cada hilo la sección «Errores y lo que se probó (no
+  repetir)» (error literal, intento, resultado y qué hacer; incluye correcciones del usuario) y en la ficha «No
+  repetir» (hasta 6 lecciones del proyecto). Los prompts de chats nuevos piden revisarlas antes de proponer.
+- **Proyectos v2** (lo útil de Claude Code Projects, sin la nube):
+  - **Hilos por estado** (`src/flujos/estados.mjs`): Te espera, Trabajando, Listo para revisión (PR abierto),
+    Aterrizando (PR aprobado), Quieto y Resuelto. Se calcula con el estado de los chats del hilo y los PR que citan
+    (`git.mjs → prInfo`, solo lectura). La lista de proyectos muestra los conteos y un punto rojo con los hilos que te
+    esperan.
+  - **Resolver / reabrir** un hilo a mano (`proyecto.json → hilos.<hilo>.resuelto|reabierto`). También se resuelve
+    solo cuando todos sus PR se completan (sin chats abiertos), cuando la ficha lo dice cerrado o tras 7 días sin
+    actividad. Si un chat suyo vuelve a trabajar, sale de Resuelto. Los resueltos van plegados.
+  - **Próximos pasos con ▶**: cada paso de la ficha abre «Nuevo hilo» con nombre y objetivo ya puestos.
+  - **Instrucciones del proyecto** (`<proyecto>/instrucciones.md`, hasta 16.000 caracteres): reglas fijas aparte del
+    estado. El escribano no las reescribe; los prompts de Retomar, Seguir hilo, Nuevo hilo y «Seguir desde la ficha»
+    las citan. Con historial y restaurar.
+  - **Uso del mes por proyecto e hilo** (`GET /api/flujos/costos?mes=`): costo equivalente a la API, mensajes, US$ por
+    mensaje y re-caché. Pastilla en la lista y tarjeta en el detalle.
+  - **Avisos por proyecto** (`proyecto.json → avisos`): como los del navegador, también cada vez que un chat termina,
+    o solo cuando te necesita. Los proyectos archivados no avisan. `GET /api/flujos/avisos`.
+  - **Archivar proyecto** (`proyecto.json → archivado`): sale de la lista (chip «Archivados») y silencia sus avisos.
+  - **Perfil por defecto del proyecto** (`proyecto.json → perfil`): manda sobre la sugerencia por palabras al abrir
+    chats del proyecto (en «Nueva CLI» lo aplica; en VS Code dice qué `/model` y `/effort` poner).
+  - `POST /api/flujos/hilo/estado`, `POST /api/flujos/ajustes`, `POST /api/flujos/instrucciones`. Los PR de las
+    sesiones guardan su URL.
 - **Chats sueltos** (`src/flujos/sueltos.mjs`): el proyecto especial `sueltos` recibe los chats que ningún proyecto
   tomó (ni por asignación, nombre, US ni sesión origen). El escribano, cuando no tiene hilos por resumir, escribe una
   línea por chat (tema y resumen, con Haiku) en `sueltos/hilos/indice.md` y rehace la ficha como mapa: chats agrupados

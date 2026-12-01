@@ -116,7 +116,7 @@ function buildPrompt({ project, hilo, sid, transcript, current, delta }) {
 
 REGLAS
 1. Responde SOLO con el markdown completo del hilo actualizado. Sin explicaciones ni bloque de codigo.
-2. Si lo nuevo no cambia nada que valga la pena guardar (charla, pruebas sin resultado, pasos intermedios), responde exactamente: SIN_CAMBIOS
+2. Si lo nuevo no cambia nada que valga la pena guardar (charla, pasos intermedios), responde exactamente: SIN_CAMBIOS. Los errores y los intentos fallidos SI valen: van a "Errores y lo que se probo".
 3. Reescribe, no agregues al final: integra lo nuevo en su seccion y quita lo que quedo superado. Maximo ${LIMITS.hilo} caracteres en total. Si te pasas, fusiona lo antiguo y deja la fecha y el tema en "Donde buscar detalle exacto".
 4. Copia literal: IDs, commits, ramas, rutas, tablas, cifras, fechas, jobs, clusters, nombres de archivos. Solo lo que dice la conversacion; lo que quedo sin confirmar marcalo "(no confirmado)".
 5. Decisiones: quien decidio (usuario o Claude) y por que. Hallazgos: solo verificados, con su dato.
@@ -129,9 +129,13 @@ REGLAS
 ## Decisiones tomadas
 ## Hallazgos y datos clave
 ## Pendientes y bloqueos
+## Errores y lo que se probo (no repetir)
 ## Que toca este hilo
 ## Donde buscar detalle exacto
 7. En "Donde buscar detalle exacto" anota fecha-hora y tema de lo importante de esta conversacion (chat ${sid.slice(0, 8)}).
+8. "Errores y lo que se probo (no repetir)": una linea por problema, para que otra sesion no repita lo que ya fallo:
+   - [AAAA-MM-DD] <error o sintoma, con el mensaje literal corto> · probado: <que se intento> → <resultado: funciono | no funciono, y por que> · ahora: <lo que hay que hacer o evitar>
+   Incluye errores de comandos, pruebas que fallaron, enfoques descartados y correcciones del usuario ("no, eso no"). No borres una linea porque el problema se resolvio: actualiza su resultado. Fusiona las del mismo problema. Maximo 10 lineas; al condensar el hilo, esta seccion se recorta al final.
 
 <hilo_actual>
 ${current?.trim() || "(vacio: crealo)"}
@@ -352,6 +356,7 @@ REGLAS
 5. Actualiza: la linea "Actualizada:" (fecha ${fecha}, "consolidada por el escribano desde ${de}"), el estado actual, decisiones, bloqueos y proximos pasos.${esHilo ? ` Tambien la fila de "${fuente.nombre}" en la tabla de Hilos (columna Estado, una frase).` : " La tabla de Hilos se copia igual (puedes cambiar solo la columna Estado si la conversacion lo dice)."}
 6. La seccion "En curso / reservas" se copia EXACTA, linea por linea.
 7. Copia literal IDs, commits, ramas, rutas, tablas, cifras y fechas. Lo no confirmado, marcalo "(no confirmado)".
+8. Seccion "## No repetir" (creala antes de "## Hilos" si no existe): errores e intentos fallidos que ${esHilo ? "el hilo registra en \"Errores y lo que se probo\"" : "aparecen en la conversacion"} y que sirven a cualquier sesion del proyecto. Una linea cada uno: "<que evitar o hacer> (por que; [AAAA-MM-DD])". Maximo 6 lineas: las propias de un hilo se quedan en el hilo. No la borres al condensar.
 
 <ficha_actual>
 ${ficha.trim()}

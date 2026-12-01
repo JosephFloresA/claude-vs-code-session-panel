@@ -187,6 +187,9 @@ export function analizarMes(mes, { raiz = path.join(CLAUDE_HOME, "projects"), tt
     por_dia: Object.fromEntries(Object.entries(porDia).sort().map(([k, v]) => [k, r2(v)])),
     por_modelo: Object.fromEntries(Object.entries(porModelo).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, r2(v)])),
     top_sesiones: top,
+    // Todas las sesiones del mes (para agrupar por proyecto e hilo en /api/flujos/costos).
+    por_sesion: Object.fromEntries(sesiones.map((s) => [s.session_id, { usd: r2(s.usd),
+      mensajes: (prompts.get(s.session_id) ?? []).filter((t) => t.startsWith(mes)).length, recache_usd: r2(s.recache_usd) }])),
     por_modelo_principal: Object.entries(porPrincipal).sort((a, b) => b[1].usd - a[1].usd).map(([modelo, x]) => ({
       modelo, sesiones: x.sesiones, mensajes: x.mensajes, usd: r2(x.usd), usd_por_mensaje: x.mensajes ? r2(x.usd / x.mensajes) : null,
       correcciones: x.correcciones, correcciones_pct: x.mensajes ? Math.round((100 * x.correcciones) / x.mensajes) : null })),

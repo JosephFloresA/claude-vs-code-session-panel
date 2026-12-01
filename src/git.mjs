@@ -93,21 +93,25 @@ export function prState(d) {
 export function gitInfo(sessions) {
   const now = Date.now();
   const repoNames = new Set();
-  const prKeys = new Map();   // key -> pr
-  for (const s of sessions) {
-    for (const r of [...(s.repos ?? []), s.workspace].filter(Boolean)) repoNames.add(r);
-    for (const p of s.prs ?? []) {
-      if (!/^\d+$/.test(String(p.id))) continue;
-      const ok = p.provider === "github" ? /^[\w.-]+\/[\w.-]+$/.test(p.repo)
-        : /^[\w.-]+$/.test(p.repo) && /^https:\/\/dev\.azure\.com\/[\w-]+$/.test(p.org ?? "");
-      if (ok) prKeys.set(`${p.repo}#${p.id}`, p);
-    }
-  }
+  for (const s of sessions) for (const r of [...(s.repos ?? []), s.workspace].filter(Boolean)) repoNames.add(r);
   const outRepos = {};
   for (const name of repoNames) {
     const e = repos.get(name);
     if (!e || (!e.busy && now - e.at > GIT_TTL)) refreshRepo(name);
     if (e?.data) outRepos[name] = e.data;
+  }
+  return { repos: outRepos, prs: prInfo(sessions.flatMap((s) => s.prs ?? [])) };
+}
+
+/** Solo el estado de esos PR (cache de 5 min, refresco en segundo plano): { "repo#id": {..., state} }. */
+export function prInfo(list) {
+  const now = Date.now();
+  const prKeys = new Map();   // key -> pr
+  for (const p of list ?? []) {
+    if (!/^\d+$/.test(String(p?.id))) continue;
+    const ok = p.provider === "github" ? /^[\w.-]+\/[\w.-]+$/.test(p.repo)
+      : /^[\w.-]+$/.test(p.repo) && /^https:\/\/dev\.azure\.com\/[\w-]+$/.test(p.org ?? "");
+    if (ok) prKeys.set(`${p.repo}#${p.id}`, p);
   }
   const outPrs = {};
   for (const [key, pr] of prKeys) {
@@ -117,5 +121,5 @@ export function gitInfo(sessions) {
     outPrs[key] = { ...(e.data ?? {}), state: prState(e.data) };
   }
   pumpPrs();
-  return { repos: outRepos, prs: outPrs };
+  return outPrs;
 }

@@ -24,7 +24,7 @@
  * Normalmente se levanta con scripts/panel.ps1.
  */
 import http from "node:http";
-import { CLI_SESIONES, CONFIG_FILE, ESCRIBA, PROFILE, PORT, FLUJOS_DIR, VERSION, WORKSPACE_ROOTS, ADO_ORG } from "./config.mjs";
+import { CLI_SESIONES, CONFIG_FILE, ESCRIBA, PROFILE, PORT, FLUJOS_DIR, VERSION, WORKSPACE_ROOTS, ADO_ORG, panelElevado } from "./config.mjs";
 import { openSessionsDb } from "./core.mjs";
 import { setMode } from "./permisos.mjs";
 import { createRouter, createToken, send } from "./http/base.mjs";
@@ -35,6 +35,7 @@ import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
 import { startEscriba } from "./flujos/escriba.mjs";
 import { startIncognito } from "./incognito.mjs";
+import { startHerencia } from "./herencia.mjs";
 import { startHistorial } from "./flujos/historial.mjs";
 
 // Crea las tablas una vez al arrancar: las lecturas posteriores son de solo lectura.
@@ -71,9 +72,11 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`[${new Date().toISOString()}] Claude session panel v${VERSION} (${PROFILE}) en http://127.0.0.1:${PORT}/`);
   console.log(`  config: ${CONFIG_FILE} · proyectos: ${FLUJOS_DIR} · escribano: ${ESCRIBA.on ? ESCRIBA.model : "apagado"}`);
   console.log(`  raices de trabajo: ${WORKSPACE_ROOTS.length ? WORKSPACE_ROOTS.join(", ") : "(automaticas)"} · Azure DevOps: ${ADO_ORG ?? "apagado"}`);
+  if (panelElevado()) console.warn("  ATENCION: el panel corre como administrador. Las sesiones claude que abre salen elevadas; «Reiniciar VS Code» lo abre sin elevar. Arráncalo con la tarea programada o desde una consola normal.");
   startHistorial();    // flujos/ en git: commit por cambio + barrido de ediciones externas cada minuto
   startEscriba();      // mantiene hilos/*.md desde las transcripciones
   startAutoAccept();   // solo perfil real
+  startHerencia(rutasFlujos.asignarHija);   // «Seguir desde la ficha»: la sesión nueva hereda los atributos de la anterior
   startIncognito({ esPropia: (sid) => CLI_SESIONES.on && gestor.esPropia(sid) });   // borra los chats incógnito al cerrarse
   // Sesiones del panel: el protocolo de claude -p no es una API publica; avisar si el CLI no es el probado.
   if (CLI_SESIONES.on) versionCli().then((v) => {

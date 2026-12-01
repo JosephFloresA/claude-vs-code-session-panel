@@ -154,10 +154,12 @@ function sugerir(form) {
 }
 
 /** Abre «Nueva» con el mensaje y la carpeta ya puestos (desde Proyectos). */
-export function nuevaConTexto({ prompt = "", cwd = "" } = {}) {
+export function nuevaConTexto({ prompt = "", cwd = "", perfil: perfilId = null } = {}) {
   dialogoNueva();
   const f = $("#nueva-form");
   if (prompt) { f.prompt.value = prompt; delete f.dataset.manual; sugerir(f); }
+  // Perfil por defecto del proyecto: manda sobre la sugerencia por palabras (la persona puede cambiarlo).
+  if (perfilId) { f.dataset.manual = "1"; aplicarPerfil(f, perfilId, "perfil del proyecto"); }
   // Chats de Proyectos: por defecto, la carpeta que contiene la de proyectos (donde VS Code abre esos chats).
   const base = cwd || String(CFG.flujos_dir ?? "").replace(/[\\/][^\\/]+[\\/]?$/, "");
   if (base) f.cwd.value = base;

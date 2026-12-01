@@ -247,3 +247,38 @@ test("sesion origen: la sesion que la tabla de hilos cita es chat del proyecto (
   assert.deepEqual(p.chats.map((c) => [c.hilo, c.via, c.note_kind]), [["pipeline", "origen", "bloqueo"]]);
   H.barrerExternos();
 });
+
+test("proyectos v2: resolver/reabrir hilo, ajustes e instrucciones en proyecto.json sin perder lo demás", async () => {
+  assert.equal(C.createProyecto("proy_v2", "Proyecto v2", "", [], { etiquetas: ["panel"] }).ok, true);
+  assert.equal(C.createHilo("proy_v2", "uno").ok, true);
+  const meta = () => JSON.parse(fs.readFileSync(path.join(DIR, "proy_v2", "proyecto.json"), "utf8"));
+
+  assert.equal(C.setHiloResuelto("proy_v2", "uno", true).ok, true);
+  assert.ok(meta().hilos.uno.resuelto);
+  assert.equal(C.setHiloResuelto("proy_v2", "uno", false).ok, true);
+  assert.ok(meta().hilos.uno.reabierto && !meta().hilos.uno.resuelto);
+  assert.equal(C.setHiloResuelto("proy_v2", "../x", true).reason, "parametros");
+
+  assert.equal(C.setAjustes("proy_v2", { avisos: "turnos", perfil: "mecanica", archivado: true }).ok, true);
+  assert.equal(C.setAjustes("proy_v2", { avisos: "otro" }).reason, "avisos");
+  let m = meta();
+  assert.deepEqual([m.avisos, m.perfil, typeof m.archivado, m.etiquetas], ["turnos", "mecanica", "string", ["panel"]]);
+  // Otra escritura de proyecto.json (etiquetas) conserva los campos nuevos.
+  assert.equal(C.setEtiquetas("proy_v2", ["panel", "v2"]).ok, true);
+  m = meta();
+  assert.deepEqual([m.avisos, m.perfil, !!m.hilos.uno], ["turnos", "mecanica", true]);
+  assert.equal(C.setAjustes("proy_v2", { archivado: false, avisos: "normal", perfil: null }).ok, true);
+  m = meta();
+  assert.deepEqual(["archivado" in m, "avisos" in m, "perfil" in m], [false, false, false]);
+
+  const r = C.saveInstrucciones("proy_v2", "- Responde en español.\r\n", null);
+  assert.equal(r.ok, true);
+  assert.equal(C.saveInstrucciones("proy_v2", "otra", null).reason, "cambio_en_disco");
+  assert.equal(C.saveInstrucciones("proy_v2", "x".repeat(16001), r.mtime).reason, "muy_largo");
+  const p = listFlujos([]).projects.find((x) => x.slug === "proy_v2");
+  assert.deepEqual([p.instrucciones.exists, p.instrucciones.chars, p.avisos, p.archivado], [true, 23, "normal", null]);
+  assert.equal(C.saveInstrucciones("proy_v2", "  ", p.instrucciones.mtime).borrado, true);
+  assert.equal(fs.existsSync(path.join(DIR, "proy_v2", "instrucciones.md")), false);
+  assert.ok(log().some((l) => l.startsWith("panel|instrucciones: proy_v2")));
+  assert.ok(log().some((l) => l.startsWith("panel|resolver_hilo: proy_v2/uno")));
+});

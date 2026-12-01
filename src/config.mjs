@@ -11,6 +11,7 @@
  * Every path or switch lives here (not in each module): a new install or a second profile (for example a
  * sandbox with its own CLAUDE_CONFIG_DIR and port) is just another config file.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -95,7 +96,7 @@ export const DB_PATH = path.resolve(pick(resolvePath(env("DB")), resolvePath(fil
 export const FLUJOS_DIR = path.resolve(pick(resolvePath(env("PROJECTS_DIR")), resolvePath(file.projectsDir), path.join(DATA_DIR, "projects")));
 export const FLUJOS_TOOLS = path.resolve(pick(resolvePath(env("TOOLS_DIR")), path.join(APP_ROOT, "tools")));
 export const HISTORIAL_ON = pick(envBool(env("PROJECTS_GIT")), file.projectsHistory, true);
-export const LIMITS = { ficha: 4500, hilo: 5500, ...(file.limits ?? {}) };
+export const LIMITS = { ficha: 4500, hilo: 5500, instrucciones: 16000, ...(file.limits ?? {}) };
 export const RESERVA_VENCE_H = Number(pick(file.reservationHours, 24));
 
 /** Attachments sent from the panel to a chat: kept out of synced folders and deleted after `dias` days. */
@@ -198,9 +199,23 @@ export function publicConfig() {
   };
 }
 
+/**
+ * ¿Corre el panel como administrador? Entonces todo lo que abre (VS Code al reiniciar, sesiones claude, sus
+ * terminales) sale elevado: VS Code muestra «[Administrator]». `net session` solo funciona elevado. Se mide una vez.
+ */
+let elevado = null;
+export function panelElevado() {
+  if (elevado !== null) return elevado;
+  if (process.platform !== "win32") return (elevado = false);
+  try { execFileSync("net", ["session"], { stdio: "ignore", windowsHide: true, timeout: 5000 }); elevado = true; }
+  catch { elevado = false; }
+  return elevado;
+}
+
 /** Summary printed at startup and served by /api/diagnostico. */
 export function describeConfig() {
   return {
+    elevated: panelElevado(),
     config_file: CONFIG_FILE, config_file_found: fs.existsSync(CONFIG_FILE), profile: PROFILE, port: PORT,
     claude_home: CLAUDE_HOME, workspace_roots: WORKSPACE_ROOTS, data_dir: DATA_DIR, database: DB_PATH,
     projects_dir: FLUJOS_DIR, scribe: ESCRIBA.on ? ESCRIBA.model : false,

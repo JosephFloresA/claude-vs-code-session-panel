@@ -226,8 +226,8 @@ function readTranscript(file, st) {
     if (r.type === "user" || r.type === "assistant") {
       const raw = textOf(r.message?.content);
       for (const m of raw.matchAll(AB_RE)) workItems.add(Number(m[1]));
-      for (const m of raw.matchAll(PR_RE)) prs.set(m[0], { provider: "ado", org: `https://dev.azure.com/${m[1]}`, repo: decodeURIComponent(m[2]), id: Number(m[3]) });
-      for (const m of raw.matchAll(GH_PR_RE)) prs.set(m[0], { provider: "github", repo: m[1], id: Number(m[2]) });
+      for (const m of raw.matchAll(PR_RE)) prs.set(m[0], { provider: "ado", org: `https://dev.azure.com/${m[1]}`, repo: decodeURIComponent(m[2]), id: Number(m[3]), url: m[0] });
+      for (const m of raw.matchAll(GH_PR_RE)) prs.set(m[0], { provider: "github", repo: m[1], id: Number(m[2]), url: m[0] });
     }
     if (r.type === "ai-title" && r.aiTitle) info.title = r.aiTitle;
     else if (r.type === "custom-title" && r.customTitle) info.custom_title = r.customTitle;
@@ -538,6 +538,7 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
       title: m?.custom_title ?? tr?.title ?? clip(tr?.first_prompt ?? h?.first_prompt, 70) ?? "(sin título)",
       auto_title: tr?.title ?? null,
       pinned: !!m?.pinned,
+      custom_title: m?.custom_title ?? null,
       archived,
       // Terminó y no la viste: marca de la extension, salvo que la marcaras vista en el panel
       // despues de su ultima respuesta (el panel no puede borrar la marca de VS Code).
