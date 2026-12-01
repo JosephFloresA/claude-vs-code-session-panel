@@ -62,6 +62,36 @@ Además, los enlaces repetidos abrieron varias pestañas «Claude Code» vacías
 **Si vuelve a pasar,** anota la hora y guarda la carpeta más reciente de `%APPDATA%\Code\logs` (sobre todo `main.log`
 y `window*/renderer.log`), y también `%TEMP%\monitor-aprobar.log`. Con eso se puede confirmar o descartar la hipótesis 2.
 
+## VS Code se abre como «[Administrator]» después de reiniciarlo desde el panel
+
+**Síntoma.** Después de «Reiniciar VS Code» (botón VS Code del panel o `claude-sessions vscode reiniciar`), la barra
+de título dice `… - Visual Studio Code [Administrator]`. Sus terminales, y los chats de Claude que abre, también
+quedan elevados.
+
+**Causa (confirmada el 2026-12-01).** Alguien arrancó el panel como administrador, por ejemplo con
+`node src\dashboard.mjs` o `panel.ps1 -Action Start` desde una consola elevada. Un proceso de Windows hereda el token
+de quien lo lanza: el panel quedó elevado y abrió VS Code con `Start-Process`, que también lo dejó elevado. El ciclo
+se repite solo. Desde ese VS Code las terminales son de administrador, y un panel arrancado desde ellas vuelve a
+quedar elevado. La tarea programada «Claude Session Panel» no causa esto, porque corre con `RunLevel Limited`.
+
+Cómo verlo: `/api/diagnostico` → `"elevated": true`, o en el registro de arranque del panel la línea
+`ATENCION: el panel corre como administrador`.
+
+**Corrección.**
+
+- `src/vscode.ps1` (Reiniciar): si el proceso está elevado, abre `Code.exe` a través de `explorer.exe`, que lo
+  abre con el token normal de la sesión de Windows. La salida JSON incluye `elevado` y `abierto_sin_elevar`.
+- `scripts/panel.ps1 -Action Start|Restart`: desde una consola elevada, arranca el panel con la tarea programada (sin
+  elevar). Si la tarea no está instalada, o se pasó `-Port` o `-Config`, avisa en rojo y arranca igual.
+- El panel avisa al arrancar y en `/api/diagnostico` (`elevated`).
+- Queda un caso sin cubrir: con el panel elevado y VS Code cerrado, abrir un chat desde el panel (`flujos/abrir.mjs`)
+  todavía puede levantar VS Code elevado. La solución de fondo es no arrancar el panel como administrador.
+
+**Para salir del estado elevado.** Cierra VS Code entero. Desde una PowerShell normal (no «Ejecutar como
+administrador») corre `scripts\panel.ps1 -Action Restart` o `Start-ScheduledTask "Claude Session Panel"`, y abre VS Code
+desde el menú Inicio. Si sigue diciendo «[Administrator]», revisa que el acceso directo o `Code.exe` no tenga marcado
+«Ejecutar como administrador» en Propiedades → Compatibilidad.
+
 ## El envío desde el panel dice `not_confirmed`
 
 Falta el atajo `Ctrl+Alt+Shift+F9 → claude-vscode.focus` en `%APPDATA%\Code\User\keybindings.json`. Corre
