@@ -45,7 +45,7 @@ export function register(router, { token }) {
     c.send(200, "text/html; charset=utf-8", html);
   };
   router.get("/", page);
-  router.get("/m", (c) => c.send(200, "text/html; charset=utf-8", fs.readFileSync(HTML_MOVIL, "utf8").replace("{{MONITOR_TOKEN}}", token.value)));
+  router.get("/m", (c) => c.send(200, "text/html; charset=utf-8", fs.readFileSync(HTML_MOVIL, "utf8").replace("{{MONITOR_TOKEN}}", token.value).replace("{{PANEL_CONFIG}}", attr(JSON.stringify(publicConfig())))));
   router.get("/index.html", page);
   router.get("/health", (c) => c.send(200, "text/plain", "ok"));
   router.get("/api/config", (c) => c.json(200, publicConfig()));

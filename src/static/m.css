@@ -75,7 +75,7 @@ button { font: inherit; color: inherit; }
 .m-reply h3, .m-reply h4, .m-reply h5 { margin: 12px 0 4px; font-size: 15px; }
 .m-reply ul, .m-reply ol { padding-left: 1.2em; }
 .m-at { color: var(--muted); font-size: 12px; margin: 4px 2px 0; }
-.m-pad { height: 96px; }
+.m-pad { height: 110px; }
 
 .m-composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 8px; align-items: flex-end;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
@@ -84,6 +84,59 @@ button { font: inherit; color: inherit; }
 .m-composer button { min-height: 44px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 650; padding: 0 16px; }
 .m-composer button:disabled { opacity: .5; }
 
-.m-toast { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 10; background: var(--text); color: var(--bg);
+.m-toast { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 10; background: var(--text); color: var(--bg);
   border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .m-note { margin: 0 12px; color: var(--muted); font-size: 13px; }
+
+/* v2: barra de pestañas, botón flotante, secciones, formularios */
+.m-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.m-tabbar button { border: 0; background: none; padding: 7px 0 8px; font-size: 11.5px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.m-tabbar button b { font-size: 19px; font-weight: 400; line-height: 1.2; }
+.m-tabbar button.on { color: var(--accent); }
+.m-fab { position: fixed; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 7; width: 54px; height: 54px; border-radius: 50%; border: 0;
+  background: var(--accent); color: #fff; font-size: 28px; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.m-sec { margin: 14px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.m-box { margin: 0 12px 8px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 10px 14px; overflow-wrap: anywhere; }
+.m-box ol, .m-box ul { margin: 4px 0; padding-left: 1.3em; }
+.m-box li { margin: 5px 0; }
+.m-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 11px 2px; }
+.m-row:last-child { border-bottom: 0; }
+.m-row .grow { flex: 1; min-width: 0; }
+.m-row .grow b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-row .grow span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-row .chev { color: var(--muted); font-size: 20px; }
+.m-pill { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.m-pill.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, var(--line)); }
+.m-pill.blue { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 50%, var(--line)); }
+.m-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 12px 10px; }
+.m-actions .m-btn { flex: 1 1 140px; }
+.m-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.m-btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.m-prose { margin: 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 14px; font-size: 15px; overflow-wrap: anywhere; }
+.m-prose table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13px; }
+.m-prose th, .m-prose td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+.m-prose pre { background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; font: 12.5px var(--mono); }
+.m-prose code { font: 12.5px var(--mono); }
+.m-prose a { color: var(--accent); }
+.m-form { margin: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+.m-form label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; }
+.m-form input, .m-form select, .m-form textarea { font: 16px var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
+.m-form textarea { resize: vertical; min-height: 140px; }
+.m-form .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.m-form small { font-weight: 400; color: var(--muted); }
+.m-search { position: sticky; top: 61px; z-index: 4; display: flex; gap: 8px; padding: 10px 12px; background: var(--bg); }
+.m-search input { flex: 1; font: 16px var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.m-search select { font: 15px var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 8px; }
+.m-hit { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.m-hit mark { background: color-mix(in srgb, var(--amber) 40%, transparent); color: var(--text); border-radius: 3px; }
+.m-file { display: flex; gap: 10px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--text); }
+.m-file:last-child { border-bottom: 0; }
+.m-file .ext { font: 600 11px var(--mono); background: var(--surface-2); border-radius: 6px; padding: 3px 6px; text-transform: uppercase; color: var(--muted); }
+.m-file .grow { flex: 1; min-width: 0; }
+.m-file .grow span { display: block; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html, body { overflow-x: hidden; }
+.m-note { overflow-wrap: anywhere; }
+.m-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.m-form .m-btn { flex: none; }
+.m-hit { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }

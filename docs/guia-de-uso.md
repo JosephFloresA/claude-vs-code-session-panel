@@ -216,9 +216,16 @@ aprobar.
 2. Pulsa **Emparejar celular** y escanea el QR con la cámara. El código sirve una sola vez y vence en 5 minutos.
 3. Listo: ese celular queda emparejado 90 días. En la misma pestaña ves los dispositivos y puedes **revocar** uno.
 
-Desde el celular se abre una **versión para el celular** (`/m`): las sesiones agrupadas (te esperan, trabajando, tu turno,
-en pausa) y, al tocar una, lo que pide (Aprobar / Rechazar / elegir opción), la conversación reciente y una caja para
-responder. «Versión completa» al pie abre el panel de escritorio.
+Desde el celular se abre una **versión para el celular** (`/m`), con cuatro pestañas abajo:
+
+- **Sesiones**: agrupadas (te esperan, trabajando, tu turno, en pausa). Al tocar una: lo que pide (Aprobar / Rechazar /
+  elegir opción), la conversación reciente, sus archivos generados (se abren en el celular) y una caja para responder.
+  El botón **＋** lanza una sesión nueva.
+- **Proyectos**: estado, próximos pasos (▶ iniciar uno como hilo nuevo), bloqueos, reservas, hilos (se leen enteros) y
+  chats. **Retomar proyecto** y **Seguir este hilo** abren «Nueva sesión» con el mensaje ya escrito.
+- **Buscar**: en todas las conversaciones de 1, 7 o 30 días.
+- **Más**: **Nueva sesión** (corre en el PC con el CLI de Claude; eliges carpeta, tipo de tarea, modelo y permisos),
+  **VS Code** (estado, traer al frente, reiniciar; avisa qué turnos se cortarían) y **Versión completa**.
 
 Responder o aprobar una sesión de **VS Code** desde el celular funciona si VS Code puede traer esa pestaña al frente en el
 PC; si estaba mostrando otra y no lo logra, avisa «VS Code estaba mostrando otra pestaña» y no escribe nada. Las sesiones

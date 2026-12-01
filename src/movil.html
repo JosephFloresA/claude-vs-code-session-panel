@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0f1115">
 <meta name="monitor-token" content="{{MONITOR_TOKEN}}">
+<meta name="panel-config" content="{{PANEL_CONFIG}}">
 <title>Sesiones</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/m.css">
@@ -17,10 +18,17 @@
   <button class="m-icon" id="refresh" aria-label="Actualizar">⟳</button>
 </header>
 <main id="main"><div class="m-empty">Cargando…</div></main>
+<button class="m-fab" id="fab" hidden aria-label="Nueva sesión">＋</button>
 <form class="m-composer" id="composer" hidden>
   <textarea id="text" rows="1" placeholder="Escribe una respuesta…" enterkeyhint="send"></textarea>
   <button type="submit" id="send">Enviar</button>
 </form>
+<nav class="m-tabbar" id="tabbar">
+  <button data-tab="sesiones"><b>💬</b>Sesiones</button>
+  <button data-tab="proyectos"><b>📁</b>Proyectos</button>
+  <button data-tab="buscar"><b>🔎</b>Buscar</button>
+  <button data-tab="mas"><b>⋯</b>Más</button>
+</nav>
 <div class="m-toast" id="toast" hidden></div>
 <script type="module" src="/static/m.js"></script>
 </body>
