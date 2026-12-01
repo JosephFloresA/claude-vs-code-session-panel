@@ -180,7 +180,7 @@ function detailHtml(p) {
         ${st.length ? `<div class="muted small">${st.length} vencida(s): libérala(s) o pide «Consolidar ficha».</div>` : ""}
         ${choquesHtml(p)}
       </section>
-      <section class="pj-card pj-hiloscard">
+      <section class="pj-card pj-hiloscard pj-wide">
         <h4>${icon("branch", { size: 14 })}Hilos por estado</h4>
         ${hilosPorEstado(p, (h) => `<div class="pj-hrow ${selTab === h.file ? "on" : ""}" data-tab="${esc(h.file)}">
             ${hiloDot(h)}<b>${esc(h.name)}</b>${ovPill(h)}<span class="muted small">${esc(h.estado)}</span><span class="spacer"></span>
@@ -194,7 +194,7 @@ function detailHtml(p) {
       </section>
       ${instruccionesHtml(p)}
       ${costosHtml(p)}
-      <section class="pj-card">
+      <section class="pj-card pj-wide">
         <h4>${icon("message", { size: 14 })}Chats del proyecto <span class="muted small">${p.sueltos ? `(todos los del índice · ${(p.chats ?? []).length})` : "(últimos 7 días)"}</span></h4>
         ${(p.chats ?? []).length ? `<div class="${p.sueltos ? "pj-chatlist" : ""}">${p.chats.filter((c, i) => p.sueltos || i < 8 || c.note || c.note_kind).map((c) => `<div class="pj-hrow pj-chatrow" data-chatpanel="${esc(c.session_id)}" title="${c.resumen ? `${esc(c.resumen)} · ` : ""}Ver el chat aquí · ${esc(c.first_prompt)}">
             <span class="dot ${c.alive ? c.state : "cerrada"}"></span><b class="pj-ct">${esc(c.tema && c.tema !== "(sin resumir)" ? c.tema : c.title ?? c.session_id.slice(0, 8))}</b>

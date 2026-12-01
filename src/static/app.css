@@ -699,7 +699,11 @@ mark { background: color-mix(in srgb, var(--amber) 40%, transparent); color: var
 .pj-h:hover { background: var(--hover); color: var(--text); }
 .pj-h.over { color: var(--red); }
 .pj-head { position: sticky; top: 0; z-index: 2; }
-.pj-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; padding: 14px 18px 4px; }
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; padding: 14px 18px 4px; container-type: inline-size; grid-auto-flow: row dense; }
+/* Hilos por estado y Chats del proyecto: doble ancho para leer los nombres, solo si caben dos columnas (2×320 + 12). */
+@container (min-width: 652px) { .pj-grid > .pj-wide { grid-column: span 2; } }
+/* Hilos por estado: fila completa (las 3 columnas en pantalla ancha); 1 / -1 nunca desborda. */
+.pj-grid > .pj-hiloscard { grid-column: 1 / -1; }
 .pj-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 14px 12px; min-width: 0; }
 .pj-card.hot { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue-soft) inset; }
 .pj-card h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
