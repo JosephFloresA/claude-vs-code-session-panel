@@ -7,6 +7,8 @@
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ABSOLUTE = /^(https?:|vscode:|mailto:|#)/i;
+// Enlace a una conversación del panel (los deja Jarvis): misma pestaña; el panel lo intercepta y la abre.
+const CHAT_LINK = /^\/\?chat=[0-9a-f-]{36}$/i;
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const FENCE = /^\s*(```+|:::)\s*([\w-]*)/;
 const ROW = /^\s*\|.*\|\s*$/;
@@ -35,6 +37,7 @@ function inline(text, opts, links = true) {
     t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, u) => {
       const href = ABSOLUTE.test(u) ? u : opts.resolve?.(u);
       const inner = inline(label, opts, false);
+      if (CHAT_LINK.test(u)) return keep(`<a href="${esc(u)}" class="chatlink">${inner}</a>`);
       const m = !href && opts.mention?.(u);
       if (m) return keep(`<a href="#" class="docmention" data-docmention="${esc(m)}">${inner}</a>`);
       return keep(href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="ref" title="${esc(u)}">${inner}</span>`);

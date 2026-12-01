@@ -1,5 +1,6 @@
 // «Jefe» en el panel de escritorio: escribes qué quieres, el servidor elige proyecto e hilo (/api/jefe) y se lanza
 // una sesión del panel que se abre sola. Si duda, muestra las opciones en el mismo diálogo.
+// Modo Jarvis: el mensaje va a una sesión del panel que sigue viva y maneja el panel (/api/jarvis).
 import { $, esc, toast, CLI_ON } from "./ui.js";
 import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
@@ -15,24 +16,49 @@ const post = async (url, body = {}) => {
 
 let deps = { load: async () => {}, openChat: async () => false };
 let ultimo = null;   // { texto, ops[] }
+const MODOS = {
+  derivar: { ph: "Escribe lo que quieres hacer. El panel busca el proyecto, el hilo o el chat abierto, lanza y te lleva. (Ctrl+Enter)",
+    ayuda: "Corre con el CLI de Claude (sesión del panel). Si no está seguro del destino, te muestra las opciones." },
+  jarvis: { ph: "Pregúntale a Jarvis o pídele algo del panel: «¿qué me espera?», «aprueba el permiso de alertas», «archiva los chats de ayer»… (Ctrl+Enter)",
+    ayuda: "Jarvis es una sesión del panel (Sonnet) que sigue viva y usa la CLI del panel. Confirma antes de actuar." },
+};
+const modo = () => { try { return localStorage.getItem("jefe:modo") === "jarvis" ? "jarvis" : "derivar"; } catch { return "derivar"; } };
+function pintarModo() {
+  const m = modo(), f = $("#jefe-form");
+  for (const b of document.querySelectorAll("#dlg-jefe [data-modo]")) b.classList.toggle("on", b.dataset.modo === m);
+  f.texto.placeholder = MODOS[m].ph;
+  $("#jefe-ayuda").textContent = MODOS[m].ayuda;
+  $("#jarvis-nuevo").hidden = m !== "jarvis";
+  $("#jefe-ops").hidden = true;
+}
 
 function dialogo() {
   let d = $("#dlg-jefe");
   if (!d) {
     document.body.insertAdjacentHTML("beforeend", `<dialog id="dlg-jefe" class="nueva jefe">
-      <div class="dh"><h2>${icon("sparkles")}Jefe: ¿qué necesitas?</h2><span class="spacer"></span><button class="btn ghost icon" data-dclose aria-label="Cerrar">${icon("x")}</button></div>
+      <div class="dh"><h2>${icon("sparkles")}Jefe</h2><nav class="seg"><button type="button" data-modo="derivar">Derivar</button><button type="button" data-modo="jarvis">Jarvis</button></nav>
+        <span class="spacer"></span><button class="btn ghost icon" data-dclose aria-label="Cerrar">${icon("x")}</button></div>
       <form class="nueva-form" id="jefe-form" autocomplete="off">
-        <textarea class="input" name="texto" rows="4" required placeholder="Escribe lo que quieres hacer. El panel busca el proyecto y el hilo, lanza la sesión y te lleva a ella. (Ctrl+Enter)"></textarea>
+        <textarea class="input" name="texto" rows="4" required></textarea>
         <div id="jefe-ops" hidden></div>
-        <p class="muted small">Corre con el CLI de Claude (sesión del panel). Si no está seguro del proyecto, te muestra las opciones.</p>
-        <div class="nueva-acc"><span class="spacer"></span><button class="btn" type="button" data-dclose>Cancelar</button><button class="btn primary" type="submit">${icon("send")}Ir</button></div>
+        <p class="muted small" id="jefe-ayuda"></p>
+        <div class="nueva-acc"><button class="btn ghost" type="button" id="jarvis-nuevo" hidden title="Archiva la conversación actual con Jarvis; el próximo mensaje empieza de cero">Conversación nueva</button><span class="spacer"></span><button class="btn" type="button" data-dclose>Cancelar</button><button class="btn primary" type="submit">${icon("send")}Ir</button></div>
       </form></dialog>`);
     d = $("#dlg-jefe");
     d.querySelectorAll("[data-dclose]").forEach((b) => b.addEventListener("click", () => d.close()));
     const form = $("#jefe-form");
     form.texto.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
     form.texto.addEventListener("input", () => { $("#jefe-ops").hidden = true; });
-    form.addEventListener("submit", (e) => { e.preventDefault(); preguntar(form); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); if (modo() === "jarvis") hablarJarvis(form); else preguntar(form); });
+    d.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => {
+      try { localStorage.setItem("jefe:modo", b.dataset.modo); } catch { /* sin almacenamiento */ }
+      pintarModo(); form.texto.focus();
+    }));
+    $("#jarvis-nuevo").addEventListener("click", async () => {
+      if (!confirm("¿Empezar una conversación nueva con Jarvis? La anterior queda archivada.")) return;
+      const r = await post("/api/jarvis/nuevo");
+      toast(r.ok ? "Listo: el próximo mensaje empieza de cero" : `No se pudo: ${razonJefe(r)}`, r.ok ? "check" : "alert");
+    });
     $("#jefe-ops").addEventListener("click", (e) => {
       if (e.target.closest("[data-todas]")) { lanzarTodas(); return; }
       if (e.target.closest("[data-una]")) { opciones({ fuente: "modelo", decision: ultimo.ops[0] }); return; }
@@ -42,6 +68,20 @@ function dialogo() {
     });
   }
   return d;
+}
+
+async function hablarJarvis(form) {
+  const texto = form.texto.value.trim(), btn = form.querySelector("[type=submit]");
+  if (texto.length < 2) return;
+  btn.disabled = true;
+  const r = await post("/api/jarvis", { texto });
+  btn.disabled = false;
+  if (!r.ok) { toast(`No se pudo: ${razonJefe(r)}`, "alert"); return; }
+  form.texto.value = "";
+  dialogo().close();
+  toast(r.nueva ? "Jarvis empezó una conversación" : "Enviado a Jarvis", "check");
+  await deps.load();
+  for (let k = 0; k < 10 && !(await deps.openChat(r.session_id)); k++) await new Promise((y) => setTimeout(y, 800));
 }
 
 async function preguntar(form) {
@@ -106,6 +146,7 @@ async function lanzar(i) {
 
 export function abrirJefe() {
   const d = dialogo();
+  pintarModo();
   d.showModal();
   $("#jefe-form").texto.focus();
 }
@@ -115,4 +156,12 @@ export function initJefe(d) {
   if (!CLI_ON) return;
   const b = $("#btn-jefe");
   if (b) { b.hidden = false; b.addEventListener("click", abrirJefe); }
+  // Enlaces que deja Jarvis: [Abrir chat](/?chat=<id>) → abre esa conversación sin recargar.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="/?chat="]');
+    if (!a) return;
+    const id = new URLSearchParams(a.getAttribute("href").slice(1)).get("chat");
+    if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) return;
+    e.preventDefault(); deps.openChat(id);
+  });
 }

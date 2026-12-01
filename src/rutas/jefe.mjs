@@ -5,6 +5,10 @@
  *   POST /api/jefe          { texto }  → { decision, alternativas[], auto, fuente, cost }  (cada opción trae `info`)
  *   POST /api/jefe/lanzar   { texto, opcion, prompt, model?, effort?, modo?, cwd? } → { session_id, opcion }
  *                           opcion.accion = enviar_chat: no lanza nada, le escribe `prompt` a ese chat (panel o VS Code)
+ * Jarvis (flujos/jarvis.mjs): el modo que maneja el panel, una sesión del panel que sigue viva entre mensajes.
+ *   GET  /api/jarvis        { session_id, vivo, estado, model, effort }
+ *   POST /api/jarvis        { texto } → { session_id, nueva }   (la crea si no existe)
+ *   POST /api/jarvis/nuevo  conversación nueva (archiva la anterior)
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -17,8 +21,11 @@ import { consultarModelo } from "../flujos/escriba.mjs";
 import { carpetaDe, chatsAbiertos, enrutar, normalizar } from "../flujos/jefe.mjs";
 import { marcarMotor } from "../motor.mjs";
 import { sendToSession } from "../teclado.mjs";
+import { estadoJarvis, hablar, jarvisId, reiniciarJarvis } from "../flujos/jarvis.mjs";
 
 const sesiones = () => marcarMotor(collectSessions({ hours: 168, includeArchived: true }).sessions);
+// El Jefe no deriva a Jarvis (es quien manda, no un chat de trabajo).
+const sinJarvis = (ss) => { const j = CLI_SESIONES.on ? jarvisId(gestor) : null; return j ? ss.filter((s) => s.session_id !== j) : ss; };
 const oneLine = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 /** Lo que el front necesita para armar el primer mensaje con prompts.js. */
@@ -38,7 +45,7 @@ function info(o, flujos) {
 export function register(router) {
   router.post("/api/jefe", async (c) => {
     const ss = sesiones(), flujos = listFlujos(ss);
-    const r = await enrutar(c.body.texto, { flujos, sessions: ss, modelo: (p, s) => consultarModelo(p, s) });
+    const r = await enrutar(c.body.texto, { flujos, sessions: sinJarvis(ss), modelo: (p, s) => consultarModelo(p, s) });
     if (r.ok) for (const o of [r.decision, ...r.alternativas, ...r.tareas.map((t) => t.decision)]) o.info = info(o, flujos);
     c.json(200, { ...r, cli: CLI_SESIONES.on });
   }, { limit: 64 * 1024 });
@@ -47,7 +54,7 @@ export function register(router) {
     const texto = String(c.body.texto ?? "").trim(), prompt = String(c.body.prompt ?? "").trim();
     if (!prompt) return c.json(200, { ok: false, reason: "prompt" });
     const ss = sesiones(), flujos = listFlujos(ss);
-    const o = normalizar(c.body.opcion, flujos, chatsAbiertos(ss, flujos));
+    const o = normalizar(c.body.opcion, flujos, chatsAbiertos(sinJarvis(ss), flujos));
     if (!o) return c.json(200, { ok: false, reason: "opcion_invalida" });
     // A un chat abierto: mismo camino que «Enviar» (gestor si es del panel; si no, teclado en VS Code).
     if (o.accion === "enviar_chat") {
@@ -72,4 +79,13 @@ export function register(router) {
       c.json(200, { ...r, opcion: o, cwd });
     } catch (e) { c.json(e.status ?? 400, { ok: false, reason: e.reason ?? "error", error: e.message }); }
   }, { limit: 128 * 1024 });
+
+  // ---------- Jarvis ----------
+  const conJarvis = (c, fn) => {
+    if (!CLI_SESIONES.on) return c.json(404, { ok: false, reason: "cli_desactivado" });
+    try { c.json(200, fn()); } catch (e) { c.json(e.status ?? 400, { ok: false, reason: e.reason ?? "error", error: e.message }); }
+  };
+  router.get("/api/jarvis", (c) => conJarvis(c, () => ({ ok: true, ...estadoJarvis(gestor) })));
+  router.post("/api/jarvis", (c) => conJarvis(c, () => hablar(gestor, c.body.texto)), { limit: 128 * 1024 });
+  router.post("/api/jarvis/nuevo", (c) => conJarvis(c, () => reiniciarJarvis(gestor)));
 }

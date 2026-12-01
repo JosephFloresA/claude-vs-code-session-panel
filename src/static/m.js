@@ -216,17 +216,42 @@ function vistaInicio() {
     S.firma = "";
     let borrador = ""; try { borrador = sessionStorage.getItem("m-jefe") ?? ""; } catch {}
     $("#view").innerHTML = `<form class="jefe" id="f-jefe" autocomplete="off">
-      <textarea name="texto" rows="2" placeholder="¿Qué necesitas? Te llevo al proyecto y al hilo" enterkeyhint="send" aria-label="Mensaje para el Jefe">${esc(borrador)}</textarea>
+      <div class="jefe-modo" role="tablist">${Object.entries(MODOS_JEFE).map(([k, m]) => `<button type="button" data-jefe-modo="${k}">${esc(m.nombre)}</button>`).join("")}</div>
+      <textarea name="texto" rows="2" enterkeyhint="send" aria-label="Mensaje para el Jefe">${esc(borrador)}</textarea>
       <button type="submit" class="btn pri" aria-label="Ir">${ICO.open}</button>
-      <small>Elige proyecto e hilo, lanza una sesión en el PC y te lleva a ella.</small></form><div id="inicio-lista"></div>`;
+      <small data-jefe-ayuda></small></form><div id="inicio-lista"></div>`;
+    pintarModoJefe();
   }
   if (firma === S.firma) return;
   S.firma = firma;
   $("#inicio-lista").innerHTML = html;
 }
 
-// ---------- Jefe ----------
+// ---------- Jefe (dos modos: Derivar y Jarvis) ----------
+const MODOS_JEFE = {
+  derivar: { nombre: "Derivar", ph: "¿Qué necesitas? Te llevo al proyecto y al hilo", ayuda: "Elige proyecto, hilo o chat abierto, lanza en el PC y te lleva." },
+  jarvis: { nombre: "Jarvis", ph: "Pregúntale o pídele algo del panel", ayuda: "Conversa y maneja el panel: estado, derivar, aprobar, archivar. Confirma antes de actuar." },
+};
+const modoJefe = () => (store.get("m-jefe-modo") === "jarvis" ? "jarvis" : "derivar");
+function pintarModoJefe() {
+  const f = $("#f-jefe"); if (!f) return;
+  const m = modoJefe();
+  for (const b of f.querySelectorAll("[data-jefe-modo]")) b.classList.toggle("on", b.dataset.jefeModo === m);
+  f.texto.placeholder = MODOS_JEFE[m].ph;
+  $("[data-jefe-ayuda]", f).innerHTML = `${esc(MODOS_JEFE[m].ayuda)}${m === "jarvis" ? ` <button type="button" class="link" data-jarvis-nuevo>Conversación nueva</button>` : ""}`;
+}
+async function jarvis(form) {
+  const texto = form.texto.value.trim(), btn = $("[type=submit]", form);
+  if (texto.length < 2) { form.texto.focus(); return; }
+  btn.disabled = true; toast("Hablando con Jarvis…", 20000);
+  const r = await post("/api/jarvis", { texto });
+  btn.disabled = false;
+  if (!r.ok) { toast(`No se pudo: ${razonJefe(r)}`, 6000); return; }
+  limpiarJefe(); toast(r.nueva ? "Jarvis empezó una conversación" : "Enviado a Jarvis", 2000);
+  ir(`s=${r.session_id}`);
+}
 async function jefe(form) {
+  if (modoJefe() === "jarvis") { jarvis(form); return; }
   const texto = form.texto.value.trim(), btn = $("[type=submit]", form);
   if (texto.length < 3) { form.texto.focus(); return; }
   btn.disabled = true; form.classList.add("busy"); toast("Buscando el proyecto…", 60000);
@@ -658,6 +683,13 @@ document.addEventListener("click", (e) => {
     const p = proyecto(ruta.slug), paso = plano(p.proximos[Number(x.dataset.paso)]);
     nuevaCon(prompts.nuevo(p, slugHilo(paso.split(/[.:(]/)[0]) || "paso", paso), cwdDe(p)); return;
   }
+  if ((x = t("[data-jefe-modo]"))) { store.set("m-jefe-modo", x.dataset.jefeModo); pintarModoJefe(); $("#f-jefe")?.texto.focus(); return; }
+  if (t("[data-jarvis-nuevo]")) {
+    if (confirm("¿Empezar una conversación nueva con Jarvis? La anterior queda archivada.")) post("/api/jarvis/nuevo", {}).then((r) => toast(r.ok ? "Listo: el próximo mensaje empieza de cero" : `No se pudo: ${razonJefe(r)}`, 3500));
+    return;
+  }
+  // Enlaces que deja Jarvis: [Abrir chat](/?chat=<id>) → esa conversación, sin recargar.
+  if ((x = t('a[href^="/?chat="]'))) { e.preventDefault(); ir(`s=${new URLSearchParams(x.getAttribute("href").slice(1)).get("chat")}`); return; }
   if (t("[data-jefe-todas]")) { lanzarTodas(); return; }
   if (t("[data-jefe-una]")) { hojaJefe({ fuente: "modelo", decision: S.jefe.ops[0] }); return; }
   if ((x = t("[data-jefe-op]"))) { lanzarJefe(Number(x.dataset.jefeOp)); return; }

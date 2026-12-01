@@ -217,6 +217,19 @@ El botón **Jefe** de la barra (en el celular, la caja de arriba de Inicio) reci
 
 Si duda (confianza bajo 0,85 con alternativas en otro proyecto, o bajo 0,75), te muestra 2 o 3 opciones y eliges con un toque; «Armarla a mano» abre «Nueva sesión» con tu mensaje. Un **proyecto nuevo** nunca se crea sin que lo elijas. Si el modelo no responde, las opciones salen de las palabras del mensaje (nombre del proyecto o del hilo, AB#). Requiere las sesiones con CLI (`config.cliSessions`) y el escribano encendido.
 
+**Escribir en un chat abierto y varias tareas.** En modo Derivar el Jefe también ve los chats abiertos (sesiones del panel y pestañas de VS Code vivas de las últimas 48 h). Si tu mensaje es para uno de ellos («dile al chat de alertas que corra los tests»), le escribe ahí en vez de abrir otro; si ese chat está trabajando, primero pregunta. Si el mensaje pide varias cosas que van a lugares distintos, las separa y te muestra cada tarea con su destino: «Lanzar las N» o «Tratarlo como una sola».
+
+### Jarvis: el modo que maneja el panel
+
+Arriba del Jefe hay dos modos: **Derivar** (lo de arriba: una decisión barata por mensaje) y **Jarvis**. Jarvis es una sesión del panel (Sonnet, esfuerzo medio) que sigue viva entre mensajes y usa la CLI del panel (`node src/cli.mjs …`):
+
+- Responde preguntas de estado («¿qué me espera?», «¿en qué va el proyecto X?») leyendo sesiones, pendientes y fichas. Esas lecturas no piden permiso.
+- Deriva trabajo con `derivar` (no lo hace él: no edita archivos ni repos).
+- Hace acciones: aprobar o rechazar permisos, escribir en un chat, archivar, marcar hilos, terminar. Antes te dice qué va a hacer y te pregunta; además, cada orden que cambia algo pasa por el permiso normal del panel.
+- Cuando lanza o escribe en un chat, deja un enlace «Abrir chat» que te lleva a esa conversación (en el PC y en el celular).
+
+«Conversación nueva» archiva la conversación actual con Jarvis y el próximo mensaje empieza de cero (conviene cuando la conversación se alarga: cada mensaje relee su contexto). La voz llega más adelante.
+
 ## Desde el celular (Wi-Fi de casa)
 
 Con el celular en el **mismo Wi-Fi** que el PC puedes abrir el panel en su navegador: ver quién te espera, leer, responder y

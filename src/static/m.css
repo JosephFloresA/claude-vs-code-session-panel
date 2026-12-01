@@ -252,3 +252,7 @@ body.en-chat .toast { bottom: calc(130px + var(--sab)); }
 .jefe small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; padding: 0 4px; }
 .jefe.busy textarea { opacity: .6; }
 .sheet .item.tarea { cursor: default; }
+.jefe-modo { grid-column: 1 / -1; display: flex; gap: 6px; }
+.jefe-modo button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 650; color: var(--text-2); }
+.jefe-modo button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.jefe .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; }
