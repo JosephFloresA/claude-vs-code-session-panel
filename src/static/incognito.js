@@ -12,7 +12,7 @@ function dialogo() {
   let d = $("#dlg-incognito");
   if (!d) {
     document.body.insertAdjacentHTML("beforeend", `<dialog id="dlg-incognito" class="nueva">
-      <div class="dh"><h2>${icon("shield")}Chat incógnito</h2><span class="spacer"></span><button class="btn ghost icon" data-dclose aria-label="Cerrar">${icon("x")}</button></div>
+      <div class="dh"><h2>${icon("incognito")}Chat incógnito</h2><span class="spacer"></span><button class="btn ghost icon" data-dclose aria-label="Cerrar">${icon("x")}</button></div>
       <form class="nueva-form" id="incognito-form" autocomplete="off">
         <label>Primer mensaje <textarea class="input" name="prompt" rows="5" required placeholder="Lo que quieras preguntar"></textarea></label>
         <p class="muted small">No entra a ningún proyecto, ni a «sueltos», ni al escribano. Al cerrarlo (o con «Terminar») se borran su transcripción, su historial de prompts y lo que el panel guardó de él. Lo que no se borra: lo que viajó a la API, como en cualquier chat, y los archivos que el chat cree o edite.</p>
