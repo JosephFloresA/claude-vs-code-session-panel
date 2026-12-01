@@ -13,6 +13,9 @@ import { openViewer } from "./viewer.js";
 import { TOKEN, loadPerms, initPerms } from "./perms.js";
 import { openVs } from "./abrir.js";
 import { setRowsSource, terminarSesion } from "./sesion-proyecto.js";
+import { initVscode } from "./vscode.js";
+import { initPanelCli, accionPanel, enviarPanel, responderPanel, seguirEnVivo } from "./panel-cli.js";
+import { esPanel, esOtro, AVISO_OTRO } from "./ui.js";
 
 const state = {
   data: null,
@@ -128,9 +131,10 @@ function render() {
   if (state.drawerId) {
     const r = rowOf(state.drawerId);
     const body = $("#drawer .db");
-    const sig = r ? `${r.session_id}|${r.last_activity}|${r.state}|${r.unseen}|${r.pinned}|${r.note}|${r.note_kind}|${r.auto_accept}|${r.title}|${gitSig(r)}|${(settings.quickReplies ?? []).join("¦")}` : "";
+    const sig = r ? `${r.session_id}|${r.last_activity}|${r.state}|${r.unseen}|${r.pinned}|${r.note}|${r.note_kind}|${r.auto_accept}|${r.title}|${JSON.stringify(r.panel ?? null)}|${r.cache?.vigente}|${r.cache?.min_restantes}|${r.cache?.vencida_hace_min}|${r.cache?.ctx}|${r.dos_duenos}|${r.motor}|${gitSig(r)}|${(settings.quickReplies ?? []).join("¦")}` : "";
     if (body.dataset.sig !== sig) { body.dataset.sig = sig; renderDetail(r, body); }
   }
+  seguirEnVivo(rowOf(state.drawerId ?? state.selectedId));
   renderBulk();
 
   document.title = `${nNeeds ? "(!) " : ""}(${nNeeds + nTurn + nUnseen}) Sesiones de Claude`;
@@ -211,7 +215,13 @@ async function act(name, r = current()) {
   if (!r) return;
   switch (name) {
     case "read": setReading(!isReading()); break;
-    case "open": if (r.unseen) postMeta(r.session_id, { seen: true }); openVs(r.open_url); break;
+    case "open":
+      if (r.unseen) postMeta(r.session_id, { seen: true });
+      // Una sesion del panel no se abre en VS Code sin soltarla antes (dos duenos parten la conversacion).
+      if (esPanel(r)) { if (state.drawerId !== r.session_id && settings.layout !== "bandeja") ctx.openDrawer(r.session_id); else ctx.select(r.session_id); }
+      else openVs(r.open_url);
+      break;
+    case "al-panel": case "a-vscode": case "interrumpir": await accionPanel(name, r); break;
     case "seen": await setMeta(r.session_id, { seen: true }); toast("Marcada como vista"); break;
     case "pin": await setMeta(r.session_id, { pinned: !r.pinned }); toast(r.pinned ? "Soltada" : "Fijada arriba", "pin"); break;
     case "archive": await setMeta(r.session_id, { archived: true }); toast("Archivada: vuelve sola si tiene actividad nueva", "archive"); break;
@@ -222,6 +232,9 @@ async function act(name, r = current()) {
     case "rename": { const v = prompt(`Nombre propio (vacío = volver a «${r.auto_title ?? r.title}»):`, r.title); if (v !== null) { await setMeta(r.session_id, { custom_title: v }); toast("Renombrada", "pencil"); } break; }
     case "copy": await navigator.clipboard?.writeText(`claude --resume ${r.session_id}`); toast("Comando copiado", "copy"); break;
     case "terminar": await terminarSesion(r); await load(); break;
+    case "seguir-cli": await terminarSesion(r, { seguir: "cli" }); await load(); break;
+    case "subir-esfuerzo": toast((await copyText("/effort high")) ? "Copiado /effort high: pégalo en la pestaña de VS Code (no pierde la caché)" : "Escribe /effort high en VS Code", "zap"); break;
+    case "seguir-vscode": await terminarSesion(r, { seguir: "vscode" }); await load(); break;
   }
 }
 
@@ -331,6 +344,8 @@ async function copyText(t) {
 // Responder al diálogo de permiso/pregunta: enfoca la pestaña y pulsa las teclas (como lo harías tú).
 // Elegir una opción de un AskUserQuestion: activa la pestaña y aprobar.ps1 pulsa la opción + "Submit answers".
 async function chooseOption(r, label) {
+  if (esPanel(r)) { await responderPanel(r, { options: [label] }); return; }
+  if (esOtro(r)) { toast(AVISO_OTRO, "alert"); return; }
   const live = !!r.pid && r.entrypoint === "claude-vscode";
   if (!live) { openVs(r.open_url); toast("Abre la sesión y elige en VS Code", "external"); return; }
   const sent = fetch(`/api/sesiones/${r.session_id}/responder`, {
@@ -349,6 +364,8 @@ async function chooseOption(r, label) {
 
 async function respond(r, keys) {
   if (!Array.isArray(keys) || !keys.length) return;
+  if (esPanel(r)) { await responderPanel(r, { keys }); return; }
+  if (esOtro(r)) { toast(AVISO_OTRO, "alert"); return; }
   const live = !!r.pid && r.entrypoint === "claude-vscode";
   if (!live) { openVs(r.open_url); toast("Abre la sesión y responde en VS Code", "external"); return; }
   const label = keys.includes("2") || keys.includes("esc") ? "Rechazando…" : keys.includes("1") ? "Aprobando…" : "Enviando…";
@@ -377,6 +394,8 @@ async function sendReply(r, text) {
     clearAtts(r.session_id);
   }
   if (r.unseen) postMeta(r.session_id, { seen: true });
+  if (esPanel(r)) { showPending(t); return enviarPanel(r, t); }
+  if (esOtro(r)) { toast(AVISO_OTRO, "alert"); return false; }
   const open = !!r.pid && r.entrypoint === "claude-vscode";
   const copied = await copyText(t);
   showPending(t);
@@ -446,6 +465,8 @@ $("#scrim").addEventListener("click", () => { closeDrawer(); closeSettings(); })
 $("#drawer [data-close]").addEventListener("click", closeDrawer);
 $("#btn-hoy").addEventListener("click", openDay);
 $("#btn-help").addEventListener("click", () => $("#dlg-help").showModal());
+initVscode();
+initPanelCli({ current: () => current(), load: () => load(), openChat: (id) => ctx.openChat(id), rows: () => state.data?.sessions ?? [] });
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });
   if (settings.notify.enabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();

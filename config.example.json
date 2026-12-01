@@ -19,6 +19,8 @@
 
   "vscode": { "exe": null, "workspace": null, "userDataDir": null, "label": "VS Code" },
   "keyboard": true,
+  "cliSessions": { "enabled": true, "idleMinutes": 15 },
+  "cacheTtlMinutes": 60,
 
   "azureDevOps": { "org": null },
   "github": { "enabled": true },

@@ -15,5 +15,5 @@
     "test": "node --test \"test/*.test.mjs\"",
     "check": "node scripts/check.mjs"
   },
-  "files": ["src/", "tools/", "scripts/", "config.example.json", "README.md", "LICENSE", "CHANGELOG.md"]
+  "files": ["src/", "tools/", "scripts/", "skill/", "config.example.json", "README.md", "LICENSE", "CHANGELOG.md"]
 }

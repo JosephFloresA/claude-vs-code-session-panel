@@ -63,16 +63,27 @@ El panel queda en <http://127.0.0.1:7820/>. Otras acciones: `Status`, `Stop`, `R
 Los logs quedan en `%LOCALAPPDATA%\claude-session-panel\logs`. `Install` también agrega a VS Code el atajo
 `Ctrl+Alt+Shift+F9 → claude-vscode.focus`, que el panel usa para escribir en un chat (respalda antes `keybindings.json`).
 
-Si algo falla, revisa [docs/problemas-conocidos.md](docs/problemas-conocidos.md). Por ejemplo, el VS Code «fantasma»
-(procesos vivos sin ventana) se arregla con `scripts\reiniciar-vscode.ps1`.
+Si algo falla, revisa [docs/problemas-conocidos.md](docs/problemas-conocidos.md). Por ejemplo, un VS Code oculto o
+«fantasma» (procesos vivos sin ventana) se rescata con el botón **VS Code** de la barra del panel (primero «Traer al
+frente», si no basta «Reiniciar VS Code»), o con `scripts\reiniciar-vscode.ps1` si el panel no está a mano.
 
-Desde la terminal también hay un resumen sin abrir el navegador:
+### CLI (también para otros chats de Claude)
+
+`claude-sessions` (`src/cli.mjs`) hace en la terminal lo mismo que el panel. Todas las órdenes aceptan `--json` y
+devuelven 0 (ok), 1 (error), 2 (uso incorrecto) o 3 (hay algo que atender).
 
 ```powershell
-npm run sessions            # tabla legible
-node src/cli.mjs --md       # Markdown
-node src/cli.mjs --hoy      # resumen del día
+npm run sessions                                  # sesiones (tabla legible); --md, --json, --activas, --hoy
+node src/cli.mjs choques my-api/src/server.js     # ¿otra sesión abierta toca esa ruta o repo? (antes de editar)
+node src/cli.mjs proyectos                        # pseudoproyectos
+node src/cli.mjs ficha <proyecto> --json          # ficha, bloqueos, reservas e hilos
+node src/cli.mjs vscode estado                    # mostrar | reiniciar --si [--force]
+node src/cli.mjs terminar <id>                    # «Terminar» del panel (necesita el panel corriendo)
+node src/cli.mjs ayuda
 ```
+
+Para que tus chats la usen, enlaza la skill [skill/SKILL.md](skill/SKILL.md) en tu carpeta de skills:
+`New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\claude-sessions" -Target "<repo>\skill"`.
 
 ## Configuración
 

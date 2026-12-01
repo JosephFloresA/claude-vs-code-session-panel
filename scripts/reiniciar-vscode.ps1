@@ -1,33 +1,38 @@
-# reiniciar-vscode.ps1 - Rescata un VS Code "fantasma": procesos Code.exe vivos pero sin ninguna ventana.
+﻿# reiniciar-vscode.ps1 - Rescata un VS Code "fantasma" (procesos Code.exe vivos y ninguna ventana) u oculto.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\reiniciar-vscode.ps1 [-Force] [-NoStart]
+#   powershell -ExecutionPolicy Bypass -File scripts\reiniciar-vscode.ps1 [-Mostrar] [-Force] [-NoStart]
 #
-# Solo actua si NINGUN proceso de VS Code tiene ventana (un VS Code sano no se toca, salvo con -Force).
-# Cierra todos los Code.exe y vuelve a abrir VS Code (las conversaciones de Claude Code se retoman desde su historial).
+#   (sin opciones)  cierra todos los Code.exe y vuelve a abrir VS Code, solo si no hay una ventana sana
+#                   (visible, en pantalla y sin minimizar). Con -Force lo reinicia igual.
+#   -Mostrar        no cierra nada: hace visibles, restaura y trae al frente las ventanas de VS Code
+#
+# Las conversaciones de Claude Code se retoman desde su historial (un turno en curso se corta).
+# Misma logica que el boton «VS Code» del panel y que `claude-sessions vscode` (src/vscode.ps1).
 # Ver docs/problemas-conocidos.md.
-param([switch]$Force, [switch]$NoStart)
+param([switch]$Mostrar, [switch]$Force, [switch]$NoStart)
 
-$procs = @(Get-Process -Name Code -ErrorAction SilentlyContinue)
-if ($procs.Count -eq 0) { Write-Host "  VS Code no esta corriendo." -ForegroundColor DarkGray }
-else {
-    $withWindow = @($procs | Where-Object { $_.MainWindowHandle -ne 0 })
-    if ($withWindow.Count -gt 0 -and -not $Force) {
-        Write-Host ("  VS Code tiene {0} ventana(s) abierta(s): no se toca. Usa -Force si igual quieres reiniciarlo." -f $withWindow.Count) -ForegroundColor Yellow
-        exit 0
-    }
-    Write-Host ("  {0} procesos de VS Code sin ventana: cerrandolos..." -f $procs.Count) -ForegroundColor Cyan
-    $procs | Stop-Process -Force -ErrorAction SilentlyContinue
-    $deadline = (Get-Date).AddSeconds(10)
-    while (@(Get-Process -Name Code -ErrorAction SilentlyContinue).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
-    $left = @(Get-Process -Name Code -ErrorAction SilentlyContinue).Count
-    if ($left) { Write-Host "  quedaron $left procesos; cierralos desde el Administrador de tareas" -ForegroundColor Red; exit 1 }
-    Write-Host "  VS Code cerrado." -ForegroundColor Green
+$script = Join-Path (Split-Path -Parent $PSScriptRoot) "src\vscode.ps1"
+$a = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script, "-Accion", $(if ($Mostrar) { "Mostrar" } else { "Reiniciar" }))
+if ($Force) { $a += "-Force" }
+if ($NoStart) { $a += "-NoStart" }
+$r = (& powershell.exe @a | Select-Object -Last 1) | ConvertFrom-Json
+
+$n = @($r.ventanas).Count
+if ($Mostrar) {
+    if ($r.ok) { Write-Host "  VS Code a la vista." -ForegroundColor Green }
+    elseif ($r.reason -eq "sin_vscode") { Write-Host "  VS Code no esta corriendo." -ForegroundColor DarkGray }
+    elseif ($r.reason -eq "otro_escritorio") { Write-Host "  La ventana esta en otro escritorio virtual: buscala con Win+Tab." -ForegroundColor Yellow }
+    else { Write-Host "  No se pudo mostrar ($($r.reason)). Corre este script sin -Mostrar para reiniciarlo." -ForegroundColor Yellow; exit 1 }
+    exit 0
 }
-if (-not $NoStart) {
-    $exe = Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\Code.exe"
-    if (-not (Test-Path -LiteralPath $exe)) { $cmd = Get-Command code -ErrorAction SilentlyContinue; if ($cmd) { $exe = $cmd.Source } }
-    # Sin las variables VSCODE_*/ELECTRON_* que hereda una terminal de VS Code (si no, Code.exe arranca como proceso interno).
-    Get-ChildItem Env: | Where-Object { $_.Name -match '^(VSCODE_|ELECTRON_)' } | ForEach-Object { Remove-Item "Env:$($_.Name)" }
-    Start-Process -FilePath $exe
-    Write-Host "  VS Code abierto de nuevo." -ForegroundColor Green
+if ($r.ok) {
+    if ($r.abierto) { Write-Host ("  VS Code reiniciado: {0} procesos cerrados, {1} ventana(s) abierta(s)." -f $r.cerrados, $n) -ForegroundColor Green }
+    else { Write-Host ("  VS Code cerrado ({0} procesos)." -f $r.cerrados) -ForegroundColor Green }
+    exit 0
+}
+switch ($r.reason) {
+    "sana" { Write-Host "  VS Code tiene una ventana visible: no se toca. Usa -Force si igual quieres reiniciarlo." -ForegroundColor Yellow; exit 0 }
+    "no_cerro" { Write-Host "  Quedaron $($r.quedan) procesos: cierralos desde el Administrador de tareas." -ForegroundColor Red; exit 1 }
+    "sin_ventana_tras_abrir" { Write-Host "  VS Code se cerro, pero la ventana nueva no aparecio en 20 s. Abrelo a mano." -ForegroundColor Yellow; exit 1 }
+    default { Write-Host "  No se pudo reiniciar ($($r.reason))." -ForegroundColor Red; exit 1 }
 }

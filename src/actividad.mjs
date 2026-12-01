@@ -77,6 +77,12 @@ function humanText(rec) {
   return clean;
 }
 
+/**
+ * Mensaje tuyo que corrige a Claude (señal aproximada de calidad para comparar modelos): empieza diciendo que algo
+ * está mal o no funcionó. Heurística deliberadamente estrecha: mejor perder algunas que contar pedidos normales.
+ */
+export const RE_CORRECCION = /^\s*(no[,.!\s]|nop\b|está mal|esta mal|eso no|no funciona|no funcionó|no funciono|sigue (fallando|igual|sin)|falló|fallo|error|te equivocaste|mal[,.!\s]|incorrecto|al revés|no era|no es eso|otra vez|de nuevo (falla|el error))/i;
+
 function handleLine(st, line) {
   if (line.length < 40) return;
   const isUser = line.includes('"type":"user"');
@@ -87,8 +93,10 @@ function handleLine(st, line) {
     if (line.includes('"tool_use_id"') || RE_SIDE.test(line.slice(0, 200))) return;
     let rec;
     try { rec = JSON.parse(line); } catch { return; }
-    if (rec.isSidechain || rec.isMeta || !rec.timestamp || !humanText(rec)) return;
+    const texto = rec.isSidechain || rec.isMeta || !rec.timestamp ? null : humanText(rec);
+    if (!texto) return;
     st.prompts.push(rec.timestamp);
+    if (RE_CORRECCION.test(texto)) st.correcciones.push(rec.timestamp);
     return;
   }
   // Respuesta: solo metadatos (el texto y las entradas de herramientas pueden ser enormes).
@@ -119,7 +127,7 @@ export function scanEvents(file) {
   let size;
   try { size = fs.statSync(file).size; } catch { return null; }
   let st = scans.get(file);
-  if (!st || size < st.offset) st = { offset: 0, rest: "", prompts: [], msgs: new Map() };
+  if (!st || size < st.offset) st = { offset: 0, rest: "", prompts: [], correcciones: [], msgs: new Map() };
   if (size > st.offset) {
     const fd = fs.openSync(file, "r");
     try {

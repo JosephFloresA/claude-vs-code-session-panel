@@ -2,6 +2,68 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones: [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+- **Modelo correcto por tarea** (en 2026-11 todo corría en Opus 5.5; guía oficial: «Sonnet handles most coding tasks
+  well… reserve Opus for complex architectural decisions»):
+  - Perfiles de tarea en «Nueva CLI» (Mecánica → Sonnet·medium, Consulta → Sonnet·low, Implementación → opusplan,
+    Difícil → Opus·high, General → Opus·medium), sugeridos según el primer mensaje (`static/perfiles.js`). Desde
+    Proyectos: si abre en VS Code, el aviso dice qué `/model` y `/effort` conviene poner al empezar.
+  - Esfuerzo por sesión CLI (`--effort`; selector junto al modelo). Cambiarlo relanza el proceso al terminar el turno
+    (los mensajes esperan en cola); en Opus 5.5 y Sonnet 5.5 no pierde la caché. En sesiones de VS Code, «Subir
+    esfuerzo» copia `/effort high`.
+  - **Tarea verificable con escalamiento** (`src/escalamiento.mjs`): comando de verificación opcional en «Nueva CLI».
+    Al terminar cada turno el panel lo corre; si falla, le pasa la salida a Claude y sube un peldaño: primero el
+    esfuerzo (misma caché), al final el modelo (Sonnet → Opus). Recuadro en el detalle con intentos e historial.
+    `POST /api/sesiones/<id>/tarea { accion: detener|reanudar }`.
+  - «Costos del mes»: tabla por modelo principal de la sesión con costo por mensaje y % de mensajes que corrigen a
+    Claude (señal aproximada de calidad para ver si un modelo barato obliga a corregir más).
+- **Costo y caché** (`src/costos.mjs`; medido: en 2026-11 la caché fue el 80% del costo equivalente y volver a
+  sesiones con la caché vencida, el 13%):
+  - Indicador por sesión: «caché vence en N min» (en la lista, para responder esas primero), «caché fría · ~US$ X»
+    (lo que cuesta volver) y, en el detalle, «caché vigente · quedan N min» o «vencida hace N h · volver ~US$ X».
+    La caché dura `cacheTtlMinutes` (60) desde la última respuesta.
+  - Aviso de contexto: amarillo desde 250k tokens y rojo desde 400k, con «cada mensaje aquí cuesta ~US$ X».
+  - «Seguir desde la ficha» (CLI o VS Code) cuando el contexto es grande o la caché venció con más de 150k: hace
+    «Terminar» (el escribano guarda el hilo) y abre una sesión nueva con el mensaje del hilo o de la ficha.
+  - Pestaña «Costos del mes» en «Día» (`GET /api/costos?mes=AAAA-MM`): en qué se va (lectura, escritura, salida),
+    escritura de caché según la pausa previa, lo perdido por caché vencida, costo según el tamaño del contexto, por
+    día y por modelo, y las sesiones más caras.
+- **Sesiones del panel**: cada sesión tiene un dueño, VS Code (pestaña + UI Automation) o el panel (`claude -p`
+  manejado por stdin/stdout, sin foco ni UI Automation). Misma bandeja y mismos botones para los dos: enviar,
+  aprobar, rechazar, responder preguntas (también varias preguntas y selección múltiple), aprobar planes, interrumpir.
+  - «Nueva CLI» (barra superior) y, con el ajuste «Abrir los chats de Proyectos con el CLI», los chats de Proyectos.
+  - «Pasar a CLI» (cierra la pestaña en VS Code y la adopta) y «Pasar a VS Code» (el panel la suelta).
+  - El proceso se duerme tras `cliSessions.idleMinutes` (15) sin uso; el próximo mensaje lo retoma con `--resume`.
+    El registro vive en `panel.db` (`panel_cli_sesiones`): reiniciar el panel solo corta un turno en curso.
+  - Modelo y modo a mitad de sesión; «Aprobar y no volver a preguntar» (reglas solo de esa sesión, repuestas con
+    `--allowedTools` al retomar); aviso de «dos dueños» si también se abre en VS Code; sesiones vivas en otro
+    proceso (terminal u otro panel) marcadas «otro proceso» en vez de abrir una pestaña vacía.
+  - `src/agente.mjs` (gestor y protocolo), `src/motor.mjs` (dueño y estado), `src/static/panel-cli.js`; interruptor
+    `cliSessions.enabled` (o `PANEL_CLI_SESSIONS=0`). Al arrancar avisa si el CLI no es la versión probada (2.1.287).
+- Botón **VS Code** en la barra del panel: diagnostica un VS Code minimizado, oculto, fuera de pantalla, en otro
+  escritorio virtual o «fantasma», y ofrece «Traer al frente» o «Reiniciar VS Code» (con confirmación y aviso de las
+  sesiones que están trabajando). `src/vscode.ps1` + `src/vscode.mjs`; rutas `GET /api/vscode`,
+  `POST /api/vscode/mostrar` y `POST /api/vscode/reiniciar`.
+- CLI para agentes: `claude-sessions choques | proyectos | ficha | vscode | terminar | ayuda`, todas con `--json` y
+  códigos de salida 0/1/2/3. La orden sin subcomando sigue siendo el resumen de sesiones.
+- `choques <ruta>` (y `otras` en `GET /api/choques?ruta=&excluir=`): avisa si **una** otra sesión abierta ya editó esa
+  ruta o repo, sin esperar a que haya dos (`quienEdita` en `choques.mjs`). Acepta repos fuera de las raíces de trabajo.
+- Skill `skill/SKILL.md` para que los chats de Claude usen la CLI.
+
+### Seguridad
+- «Traer al frente» no toca una ventana sana ni usa `AttachThreadInput`: en la primera prueba, forzar el frente sobre un
+  VS Code que ya estaba al frente lo dejó invisible y terminó «fantasma» (ver problemas conocidos, hipótesis 3).
+
+### Cambiado
+- `scripts/reiniciar-vscode.ps1` usa la misma lógica que el botón (`src/vscode.ps1`), agrega `-Mostrar` y ya no
+  reinicia si hay una ventana sana. Antes miraba solo `MainWindowHandle`, que no ve las ventanas ocultas.
+
+### Corregido
+- La CLI marca «(esta sesión)» con `CLAUDE_CODE_SESSION_ID`, la variable que Claude Code expone de verdad
+  (`CLAUDE_SESSION_ID` nunca estaba definida).
+
 ## [0.1.0] - 2026-11-26
 
 Primera versión pública, **beta**. Probada en Windows 11 limpio con la extensión Claude Code 2.1.332.

@@ -141,6 +141,16 @@ export const ESCRIBA = {
   cwd: path.resolve(pick(resolvePath(env("SCRIBE_CWD")), resolvePath(scribe.cwd), path.join(DATA_DIR, "scribe-cwd"))),
 };
 
+// ---------- panel-owned sessions (claude -p driven by the panel instead of a VS Code tab) ----------
+const cli = sub("cliSessions");
+export const CLI_SESIONES = {
+  on: pick(envBool(env("CLI_SESSIONS")), cli.enabled, true),
+  // An idle process (no turn running, nothing pending) is closed after this; the next message resumes it.
+  idleMin: Number(pick(envNum(env("CLI_IDLE_MIN")), cli.idleMinutes, 15)),
+  // The stream-json protocol is not a documented public API: the panel warns when the CLI differs from this.
+  probado: "2.1.287",
+};
+
 // ---------- VS Code ----------
 const vs = sub("vscode");
 export const VSCODE = {
@@ -172,6 +182,8 @@ export const GITHUB_ON = pick(envBool(env("GITHUB")), sub("github").enabled, tru
 // ---------- timings ----------
 export const STALE_HOURS = Number(pick(envNum(env("STALE_HOURS")), file.staleHours, 3));
 export const CONFLICT_HOURS = Number(pick(envNum(env("CONFLICT_HOURS")), file.conflictHours, 24));
+// Prompt cache lifetime used by Claude Code (1 h writes, measured in the transcripts). Drives the «cache expires in» badge.
+export const CACHE_TTL_MIN = Number(pick(envNum(env("CACHE_TTL_MIN")), file.cacheTtlMinutes, 60));
 export const PERMISSION_WAIT_S = Number(pick(envNum(env("PERMISSION_WAIT_S")), file.permissionWaitSeconds, 120));
 
 /** What the front end needs (embedded in the HTML, no secrets). */
@@ -182,6 +194,7 @@ export function publicConfig() {
     historial: HISTORIAL_ON, escriba: ESCRIBA.on, teclado: TECLADO_ON,
     // A separate VS Code instance cannot receive vscode:// links from the browser: route them through the server.
     links_via_server: !!VSCODE.userDataDir, ado: !!ADO_ORG, tags: TAGS,
+    sesiones_cli: CLI_SESIONES.on, roots: WORKSPACE_ROOTS,
   };
 }
 
@@ -193,5 +206,6 @@ export function describeConfig() {
     projects_dir: FLUJOS_DIR, scribe: ESCRIBA.on ? ESCRIBA.model : false,
     scribe_cli: ESCRIBA.claude, scribe_cli_found: ESCRIBA.claude !== "claude" && fs.existsSync(ESCRIBA.claude), keyboard: TECLADO_ON,
     azure_devops: ADO_ORG, github: GITHUB_ON, vscode: VSCODE.exe,
+    cli_sessions: CLI_SESIONES.on ? { idle_minutes: CLI_SESIONES.idleMin, tested_cli: CLI_SESIONES.probado } : false,
   };
 }

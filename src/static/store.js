@@ -48,6 +48,7 @@ const DEFAULTS = {
   notify: { enabled: false, sound: true, onlyHidden: false, necesita: true, termino: true, pregunta: true, sinver: false },
   thresholds: { pausaH: 3, conflictoH: 24, contextoPct: 85, cerradasH: 12 },
   showArchived: false,
+  chatsEnPanel: false,      // chats nuevos de Proyectos: sesión del panel (claude -p) en vez de VS Code
 };
 
 function merge(base, over) {

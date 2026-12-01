@@ -6,6 +6,9 @@
  *   GET /api/config       configuracion publica (perfil, rutas de flujos, interruptores)
  *   GET /health           ok
  *   GET /api/diagnostico  version, rutas efectivas e integraciones activas
+ *   GET  /api/vscode            estado de VS Code (procesos, ventanas, diagnostico) + sesiones que se cortarian
+ *   POST /api/vscode/mostrar    hace visibles, restaura y trae al frente sus ventanas (vscode.mjs)
+ *   POST /api/vscode/reiniciar  { confirmar: true, force? }  cierra todos los Code.exe y lo abre de nuevo
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -13,6 +16,8 @@ import { fileURLToPath } from "node:url";
 import { VERSION, describeConfig, publicConfig } from "../config.mjs";
 import { collectSessions, resolveServable } from "../core.mjs";
 import { hasConfiguredRoots, roots } from "../workspace.mjs";
+import { enColaTeclado } from "../teclado.mjs";
+import { estadoVscode, mostrarVscode, reiniciarVscode } from "../vscode.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..");
@@ -44,6 +49,19 @@ export function register(router, { token }) {
   // Rutas efectivas e integraciones activas: para diagnosticar una instalacion (sin secretos).
   router.get("/api/diagnostico", (c) => c.json(200, { version: VERSION, node: process.version, ...describeConfig(),
     workspace_roots_effective: roots(), workspace_roots_mode: hasConfiguredRoots() ? "configuradas" : "automaticas" }));
+
+  // VS Code oculto o «fantasma» (docs/problemas-conocidos.md). Reiniciar corta los turnos en curso de las sesiones
+  // abiertas en VS Code: el panel muestra cuales y exige confirmar.
+  const sesionesVs = () => {
+    const vivas = collectSessions({ hours: 12 }).sessions.filter((s) => s.pid && s.entrypoint === "claude-vscode" && s.state !== "cerrada");
+    return { vivas: vivas.length, trabajando: vivas.filter((s) => s.state === "trabajando").map((s) => ({ id: s.session_id, title: s.title })) };
+  };
+  router.get("/api/vscode", async (c) => c.json(200, { ...(await estadoVscode()), sesiones: sesionesVs() }));
+  router.post("/api/vscode/mostrar", async (c) => c.json(200, await enColaTeclado(() => mostrarVscode())));
+  router.post("/api/vscode/reiniciar", async (c) => {
+    if (c.body.confirmar !== true) { c.json(400, { ok: false, reason: "confirmar" }); return; }
+    c.json(200, await enColaTeclado(() => reiniciarVscode({ force: c.body.force === true })));
+  });
 
   router.get(/^\/static\/([a-z0-9_-]+\.(?:js|css|svg))$/i, (c) => {
     const file = path.join(STATIC, c.params[0]);

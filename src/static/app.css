@@ -865,3 +865,82 @@ dialog [hidden] { display: none !important; }
   background: color-mix(in srgb, var(--nc, var(--amber)) 12%, transparent); border-left: 2px solid var(--nc, var(--amber)); border-radius: 0 5px 5px 0; cursor: pointer; }
 .pj-chatnote > svg { flex: none; margin-top: 2px; color: var(--nc, var(--amber)); }
 .pj-chatnote > span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Dialogo «VS Code»: rescatar un VS Code oculto o fantasma (static/vscode.js) */
+dialog.vs { width: min(620px, 92vw); }
+.vs-body { padding: 14px 20px; max-height: 60vh; overflow: auto; font-size: 13.5px; }
+.vs-body p { margin: 0 0 10px; }
+.vs-body pre { white-space: pre-wrap; font: 12px/1.5 var(--mono); }
+.vs-diag { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.dot.green { background: var(--green); } .dot.amber { background: var(--amber); } .dot.red { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+.vs-wins { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.vs-wins li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-top: 1px solid var(--line); }
+.vs-wins li:first-child { border-top: 0; }
+.vs-wins li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-wins li.bad span:last-child { color: var(--amber); }
+.vs-warn { display: flex; gap: 6px; align-items: flex-start; color: var(--amber); }
+.vs-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.vs-actions .btn.danger { color: var(--red); }
+.vs-actions .btn.danger.primary { background: var(--red); color: #fff; border-color: var(--red); }
+
+/* ---------- Sesiones del panel (claude -p sin VS Code) ---------- */
+.pill.panelpill { color: var(--violet); background: var(--violet-soft); }
+.motorsel { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
+.motorsel select.input { padding: 2px 6px; font-size: 12px; height: auto; }
+.permreq .pform fieldset.pq { border: 1px solid var(--line-2); border-radius: 8px; margin: 0 0 8px; padding: 6px 10px; }
+.permreq .pform legend { font-size: 11px; color: var(--muted); padding: 0 4px; }
+.permreq .popt { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; cursor: pointer; }
+.permreq .popt.otro { align-items: center; }
+.permreq .popt.otro .input { flex: 1; }
+.permreq .pr-motivo { flex: 1; min-width: 140px; }
+.permreq .planmd { max-height: 320px; overflow: auto; background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
+dialog.nueva { width: min(640px, 94vw); }
+.nueva-form { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 16px; font-size: 13px; color: var(--text-2); }
+.nueva-form label { display: flex; flex-direction: column; gap: 4px; }
+.nueva-form textarea { resize: vertical; }
+.nueva-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nueva-acc { display: flex; gap: 8px; }
+
+/* Barra superior: los botones de la derecha no se encogen ni se salen; lo que sobra se compacta por ancho. */
+.topbar > .btn, .topbar > .seg, .topbar > .brand { flex-shrink: 0; }
+.topbar .kpis { min-width: 0; overflow: hidden; }
+@media (max-width: 2000px) { .kpi span { display: none; } .kpi { padding-right: 9px; } }
+@media (max-width: 1600px) { .topbar .btn .lbl { display: none; } }
+
+/* ---------- Caché y costo por sesión (costos.mjs) ---------- */
+.pill.cachewarn { color: var(--amber); background: var(--amber-soft); }
+.pill.cachecold { color: var(--muted); background: var(--hover); }
+.cachemeta { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.cachemeta.ok { color: var(--green); } .cachemeta.warn { color: var(--amber); } .cachemeta.cold { color: var(--muted); }
+.costaviso { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+.costaviso.amarillo { background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--line)); }
+.costaviso.rojo { background: var(--red-soft); border: 1px solid color-mix(in srgb, var(--red) 40%, var(--line)); }
+.costaviso > .ic { flex-shrink: 0; }
+/* Costos del mes (Día) */
+.mhead { display: flex; gap: 8px; align-items: center; padding: 10px 20px 0; flex-wrap: wrap; }
+.mhead b { min-width: 130px; text-align: center; }
+.mkpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+.mkpis > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 2px; }
+.mkpis b { font: 600 18px var(--mono); color: var(--text); } .mkpis span { font-size: 12px; color: var(--muted); }
+.mkpis .malo b, .costwrap td.malo { color: var(--red); } .costwrap td.medio { color: var(--amber); }
+.mcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px 24px; margin-bottom: 16px; }
+.mcols h4, .costwrap.mes > h4 { margin: 0 0 8px; font-size: 13px; }
+.mbar { display: grid; grid-template-columns: 130px 1fr; gap: 2px 10px; align-items: center; margin-bottom: 6px; font-size: 12.5px; }
+.mbar .mn { grid-column: 2; font-size: 11px; }
+.mdias { display: flex; align-items: flex-end; gap: 3px; height: 90px; }
+.mdias span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.mdias i { width: 100%; background: color-mix(in srgb, var(--green) 45%, transparent); border-radius: 3px 3px 0 0; }
+.mdias em { font-style: normal; font-size: 10px; color: var(--faint); }
+.mcomo { margin-top: 12px; }
+.costaviso > span:not(.spacer) { flex: 1 1 320px; } .costaviso > .spacer { display: none; }
+
+/* ---------- Perfiles de tarea y tarea verificable ---------- */
+.nueva-row.tres { grid-template-columns: 1.4fr 1fr 1fr; }
+.nueva-verif { border: 1px dashed var(--line-2); border-radius: 8px; padding: 6px 10px; }
+.nueva-verif summary { cursor: pointer; color: var(--text-2); }
+.nueva-verif > label, .nueva-verif > .nueva-row { margin-top: 8px; }
+.tareabox { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); font-size: 13px; flex-wrap: wrap; }
+.tareabox.ok { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); background: color-mix(in srgb, var(--green) 8%, var(--surface)); }
+.tareabox.fallo { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); background: var(--red-soft); }
+.tareabox .tb-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 360px; }
+.tareabox pre.cmd { max-height: 220px; overflow: auto; white-space: pre-wrap; }
