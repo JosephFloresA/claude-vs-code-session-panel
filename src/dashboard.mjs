@@ -34,6 +34,7 @@ import * as rutasFlujos from "./rutas/flujos.mjs";
 import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
 import { startEscriba } from "./flujos/escriba.mjs";
+import { startIncognito } from "./incognito.mjs";
 import { startHistorial } from "./flujos/historial.mjs";
 
 // Crea las tablas una vez al arrancar: las lecturas posteriores son de solo lectura.
@@ -73,6 +74,7 @@ server.listen(PORT, "127.0.0.1", () => {
   startHistorial();    // flujos/ en git: commit por cambio + barrido de ediciones externas cada minuto
   startEscriba();      // mantiene hilos/*.md desde las transcripciones
   startAutoAccept();   // solo perfil real
+  startIncognito({ esPropia: (sid) => CLI_SESIONES.on && gestor.esPropia(sid) });   // borra los chats incógnito al cerrarse
   // Sesiones del panel: el protocolo de claude -p no es una API publica; avisar si el CLI no es el probado.
   if (CLI_SESIONES.on) versionCli().then((v) => {
     if (!v) console.warn("  sesiones del panel: no se pudo leer la version del CLI de Claude");

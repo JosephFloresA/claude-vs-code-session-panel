@@ -9,6 +9,7 @@
  *
  * Estado: <flujos>/.escriba.json  ·  Copias previas: <flujos>/<proyecto>/.escriba/<hilo>/<fecha>.md (ultimas 10)
  * Cada escritura queda ademas en el historial git de flujos/ con actor "escriba" (cambios.writeHiloEscriba).
+ * Cuando no hay hilos por resumir, mantiene el indice de los chats sin proyecto (flujos/sueltos.mjs).
  * Configuracion: config.ESCRIBA (PANEL_SCRIBE=0 o scribe.enabled=false lo apaga; scribe.model, scribe.claudeExe, scribe.cwd).
  */
 import { spawn } from "node:child_process";
@@ -18,6 +19,7 @@ import { ESCRIBA } from "../config.mjs";
 import { collectSessions } from "../core.mjs";
 import { FLUJOS_DIR, LIMITS, listFlujos } from "./modelo.mjs";
 import { releaseReserva, writeFichaEscriba, writeHiloEscriba } from "./cambios.mjs";
+import { estadoSueltos, pasoSueltos } from "./sueltos.mjs";
 
 export const ESCRIBA_ON = ESCRIBA.on;
 const MODEL = ESCRIBA.model;
@@ -271,6 +273,8 @@ export async function tick() {
     }
     if (changed) saveState();
     if (next) { forced.delete(next.sid); await processOne(next); }
+    // Sin hilos por resumir: el indice de los chats sin proyecto (sueltos.mjs).
+    else await pasoSueltos(sessions, flujos, { runClaude, readDelta, ocupar: (r) => { running = r; } });
   } catch (e) {
     state.last_error = String(e?.message ?? e); saveState();
   } finally { ticking = false; }
@@ -479,6 +483,6 @@ export function annotate(flujos) {
       passes: items.reduce((a, it) => a + (it.passes ?? 0), 0), forced: items.some((it) => forced.has(it.sid)),
     };
   }
-  flujos.escriba = { on: ESCRIBA_ON, model: MODEL, running };
+  flujos.escriba = { on: ESCRIBA_ON, model: MODEL, running, sueltos: estadoSueltos() };
   return flujos;
 }

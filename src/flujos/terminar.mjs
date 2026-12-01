@@ -10,10 +10,12 @@
  *        modo "ficha"  (proyecto sin hilo, la sesion principal): el escribano integra lo reciente de la conversacion
  *                      directamente en ficha.md.
  *        modo "cerrar" (sin proyecto): solo se cierra y archiva; no hay donde guardar.
+ *        modo "incognito" (primer mensaje «[incognito]»): se cierra y se borra su rastro local (incognito.mjs).
  * Si el guardado falla, la sesion ya quedo cerrada: el error se muestra y «Terminar» se puede repetir (solo guarda;
  * el escribano recuerda lo avanzado). Corre en el servidor; estado en memoria: GET /api/flujos/sesion/<id>/terminar.
  */
-import { collectSessions, setSessionMeta } from "../core.mjs";
+import { collectSessions, esIncognito, setSessionMeta } from "../core.mjs";
+import { borrarRastro } from "../incognito.mjs";
 import { closeSession } from "../teclado.mjs";
 import { CLI_SESIONES } from "../config.mjs";
 import { gestor } from "../agente.mjs";
@@ -31,6 +33,7 @@ function resolver(sid) {
   if (!s) return { error: "not_found" };
   const live = !!s.pid && s.entrypoint === "claude-vscode";
   const base = { s, live, panel: CLI_SESIONES.on && gestor.esPropia(sid), transcript: s.transcript_path ?? null };
+  if (esIncognito(s)) return { ...base, modo: "incognito", project: null, hilo: null };
   const flujos = listFlujos(sessions);
   const a = asignaciones(sessions, flujos)[sid];
   if (!a?.project) return { ...base, modo: "cerrar", project: null, hilo: null };
@@ -71,9 +74,16 @@ async function correr(job) {
         job.paso = "cerrar"; job.detalle = "cerrando la pestaña en VS Code";
         job.cerrar_result = await closeSession(job.sid);
       }
-      try { setSessionMeta(job.sid, { archived: true }); job.archivada = true; } catch {}
+      if (job.modo !== "incognito") try { setSessionMeta(job.sid, { archived: true }); job.archivada = true; } catch {}
     }
-    if (job.modo === "hilo") {
+    if (job.modo === "incognito") {
+      // Sin guardar nada: se borra su rastro. VS Code suelta el archivo unos segundos despues de cerrar la pestaña.
+      job.paso = "borrar"; job.detalle = "borrando la transcripción y el rastro local";
+      let r = null;
+      for (let i = 0; i < 10; i++) { await sleep(i ? 3000 : 1500); r = borrarRastro(job.sid, job.transcript); if (r.ok) break; }
+      job.borrar_result = r;
+      if (!r?.ok) throw new Error("no se pudo borrar la transcripción (sigue en uso); se reintenta sola al cerrarse");
+    } else if (job.modo === "hilo") {
       job.paso = "hilo"; job.detalle = null; await pasoHilo(job);
       job.paso = "ficha"; job.detalle = "actualizando la ficha con el hilo";
       job.ficha_result = await consolidarFicha(job.project, job.hiloFile, { sid: job.sid });
@@ -100,7 +110,7 @@ export function terminar(sid, { cerrar = true } = {}) {
   if (prev && !prev.fin) return { ok: true, ya: true, ...prev };
   const r = resolver(sid);
   if (r.error) return { ok: false, reason: r.error };
-  if (r.modo === "cerrar" && !cerrar) return { ok: false, reason: "sin_proyecto" };
+  if ((r.modo === "cerrar" || r.modo === "incognito") && !cerrar) return { ok: false, reason: r.modo === "incognito" ? "incognito" : "sin_proyecto" };
   const job = { sid, modo: r.modo, project: r.project, hilo: r.hilo, hiloFile: r.hiloFile ?? null, transcript: r.transcript,
     live: r.live, panel: r.panel, cerrar: !!cerrar, paso: "inicio", detalle: null, inicio: new Date().toISOString(), fin: null, error: null };
   jobs.set(sid, job);

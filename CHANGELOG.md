@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones:
 ## [Sin publicar]
 
 ### Agregado
+- **Chats sueltos** (`src/flujos/sueltos.mjs`): el proyecto especial `sueltos` recibe los chats que ningún proyecto
+  tomó (ni por asignación, nombre, US ni sesión origen). El escribano, cuando no tiene hilos por resumir, escribe una
+  línea por chat (tema y resumen, con Haiku) en `sueltos/hilos/indice.md` y rehace la ficha como mapa: chats agrupados
+  por tema y grupos que parecen un proyecto (si el modelo falla, agrupa por repo). La primera vez siembra también los
+  chats viejos sin proyecto. Al asignar un chat a un proyecto sale del índice solo. Estado en `flujos/.sueltos.json`.
+- **Chats incógnito** (`src/incognito.mjs`): botón «Incógnito» en la barra (VS Code o CLI del panel); la marca es
+  «[incognito]» al comienzo del primer mensaje. No entran a proyectos, a sueltos, al escribano ni a «Terminar» (que
+  solo cierra y borra). Al cerrarse se borran la transcripción, subagentes, `debug/`, `file-history/`,
+  `session-env/`, `todos/`, sus líneas de `history.jsonl` y sus filas en `panel.db`.
 - **Modelo correcto por tarea** (en 2026-11 todo corría en Opus 5.5; guía oficial: «Sonnet handles most coding tasks
   well… reserve Opus for complex architectural decisions»):
   - Perfiles de tarea en «Nueva CLI» (Mecánica → Sonnet·medium, Consulta → Sonnet·low, Implementación → opusplan,
