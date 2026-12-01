@@ -1,434 +1,625 @@
-// Versión para el celular (/m). Pestañas: Sesiones, Proyectos, Buscar y Más (nueva sesión, VS Code, versión completa).
-// Pantallas por hash: #s=<id> sesión · #p=<slug> proyecto · #p=<slug>&f=<archivo> ficha o hilo · #buscar · #nueva · #vscode · #mas.
-// Usa la misma API que el panel de escritorio; las sesiones nuevas corren con el CLI del panel en el PC.
+// Panel para el celular (/m), hecho desde cero. Pensado para una mano y para la pregunta «¿quién me necesita y qué hago?».
+//   Inicio    lo que te necesita, con la acción en la misma tarjeta (aprobar, rechazar, elegir, responder rápido);
+//             debajo lo que está trabajando y lo que espera tu turno.
+//   Chats     todas las sesiones, con filtro; al tocar una, la conversación como app de mensajería.
+//   Proyectos estado, próximos pasos (▶ arrancar uno), hilos, chats y ficha.
+//   ＋        sesión nueva con el CLI del panel (corre en el PC).  🔎 búsqueda en todas las conversaciones.
+//   ⋯         VS Code (estado, al frente, reiniciar), actualizar y versión completa.
+// Rutas por hash: #chats · #proyectos · #s=<id> · #p=<slug>[&t=pasos|hilos|chats|ficha] · #h=<slug>&f=<hilo.md> · #nueva · #buscar[&q=]
+// No comparte código de interfaz con el panel de PC: solo la API, los textos de prompts y perfiles, y el render de Markdown.
 import "./token.js";   // fetch con el token vigente (se renueva solo si el panel se reinició)
 import { renderMarkdown } from "./markdown.js";
 import { CFG } from "./config.js";
 import { prompts, slugHilo } from "./prompts.js";
 import { PERFILES, perfil, sugerirPerfil } from "./perfiles.js";
 
-const TOKEN = () => document.querySelector('meta[name="monitor-token"]')?.content ?? "";
-const $ = (s) => document.querySelector(s);
+// ---------- utilidades ----------
+const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const plano = (s) => String(s ?? "").replace(/```[\s\S]*?```/g, " ").replace(/[#*_`>|]+/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
-function ago(iso) {
+const plano = (s) => String(s ?? "").replace(/```[\s\S]*?```/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#*_`>|~]+/g, " ").replace(/\s+/g, " ").trim();
+const md = (t) => `<div class="md">${renderMarkdown(t, { headingOffset: 2 })}</div>`;
+const mdLinea = (t) => renderMarkdown(t).replace(/^<p>|<\/p>\s*$/g, "");
+const viewUrl = (p) => "/ver/" + String(p).replace(/\\/g, "/").split("/").map(encodeURIComponent).join("/");
+const TOKEN = () => $('meta[name="monitor-token"]')?.content ?? "";
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+};
+function ago(iso, corto = false) {
   if (!iso) return "";
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  return s < 60 ? "ahora" : s < 3600 ? `hace ${Math.floor(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : `hace ${Math.round(s / 86400)} d`;
+  if (s < 45) return "ahora";
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 86400) return `${Math.round(s / 3600)} h`;
+  return corto ? `${Math.round(s / 86400)} d` : `${Math.round(s / 86400)} d`;
 }
-const getJ = (u) => fetch(u, { cache: "no-store" }).then((r) => r.json());
-const post = (u, body) => fetch(u, { method: "POST", headers: { "content-type": "application/json", "x-monitor-token": TOKEN() }, body: JSON.stringify(body) })
-  .then((r) => r.json()).catch(() => ({ ok: false, reason: "red" }));
-const md = (t) => renderMarkdown(t, { headingOffset: 2 });
-const viewUrl = (p) => "/ver/" + String(p).replace(/\\/g, "/").split("/").map(encodeURIComponent).join("/");
-const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const ICO = {
+  chev: `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>`,
+  play: `<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>`,
+  check: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  x: `<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  open: `<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>`,
+  monitor: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`,
+  restart: `<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 0 1-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg>`,
+  desktop: `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M3 13h18"/></svg>`,
+  file: `<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>`,
+  info: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>`,
+  search: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,
+};
 
-let tt = null;
-function toast(msg, ms = 3200) {
+let toastT = null;
+function toast(msg, ms = 2800) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, ms);
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
 }
+function online(ok) { $("#offline").hidden = ok; }
+async function getJ(u) {
+  try { const r = await fetch(u, { cache: "no-store" }); if (r.status === 401) location.reload(); const j = await r.json(); online(true); return j; }
+  catch (e) { online(false); throw e; }
+}
+const post = (u, body) => fetch(u, { method: "POST", headers: { "content-type": "application/json", "x-monitor-token": TOKEN() }, body: JSON.stringify(body ?? {}) })
+  .then((r) => r.json()).catch(() => ({ ok: false, reason: "red" }));
 
 const RAZON = {
   title_mismatch: "VS Code estaba mostrando otra pestaña", no_vscode: "VS Code no quedó al frente en el PC", not_open: "la sesión ya no está abierta",
   focus_lost: "otra ventana del PC tomó el foco", not_confirmed: "VS Code no registró el mensaje", no_dialog: "no vi la pregunta en VS Code",
   no_button: "no encontré esa opción", not_applied: "la pregunta sigue abierta", red: "sin conexión con el PC", keyboard_off: "el envío por teclado está apagado",
-  cli_desactivado: "las sesiones con CLI están desactivadas en el PC", cwd: "esa carpeta no existe en el PC",
+  cli_desactivado: "las sesiones con CLI están desactivadas en el PC",
 };
 const razon = (r) => RAZON[r?.reason] ?? r?.error ?? r?.reason ?? "error";
 
+// ---------- modelo ----------
 const LABEL = { necesita_input: "Te necesita", esperando: "Tu turno", trabajando: "Trabajando", en_pausa: "En pausa", vacia: "Sin uso", cerrada: "Cerrada" };
-const titulo = (s) => s.custom_title || s.title || s.auto_title || s.first_prompt?.slice(0, 60) || s.session_id.slice(0, 8);
-const teEspera = (s) => s.state === "necesita_input" || (s.state === "esperando" && s.asks_question);
-const puedeEscribir = (s) => s.motor === "panel" || (!!s.pid && s.entrypoint === "claude-vscode");
+const titulo = (s) => s?.custom_title || s?.title || s?.auto_title || plano(s?.first_prompt).slice(0, 60) || s?.session_id?.slice(0, 8) || "Sesión";
+const repoDe = (s) => s?.repos?.[0] ?? s?.workspace ?? "";
+const puedeEscribir = (s) => s?.motor === "panel" || (!!s?.pid && s?.entrypoint === "claude-vscode");
+const RAPIDAS = ["Sí, dale", "Sigue", "No, espera", "Explícame más corto"];
 
-// ---------- estado y navegación ----------
-let sesiones = [];
-let todasLasSesiones = [];   // sin filtrar (para saber cuáles son incógnito)
-let flujos = null;          // /api/flujos (proyectos), se carga al entrar a Proyectos
+const S = { todas: [], sesiones: [], pend: [], flujos: null, firma: "", timer: null, turnos: {}, abiertas: new Set(), filtro: "", verTodas: false, busq: { q: "", dias: "7", res: null, cargando: false } };
 let ruta = leerRuta();
-let firma = "";
-let timer = null;
-let busqueda = { q: "", dias: "7", res: null, cargando: false };
 
+async function cargarSesiones() {
+  const [j, p] = await Promise.all([getJ("/api/sesiones?hours=48"), getJ("/api/pendientes").catch(() => ({ pendientes: [] }))]);
+  S.todas = j.sessions ?? [];
+  // Fuera: archivadas, incógnito, vacías y las llamadas sin interfaz (escribano: claude -p de otro proceso).
+  S.sesiones = S.todas.filter((s) => !s.archived && !s.incognito && s.state !== "vacia" && !(s.entrypoint === "sdk-cli" && s.motor === "otro"));
+  S.pend = p.pendientes ?? [];
+}
+async function cargarFlujos() { S.flujos = await getJ("/api/flujos"); }
+const sesionDe = (id) => S.sesiones.find((s) => s.session_id === id) ?? S.todas.find((s) => s.session_id === id);
+
+/** Lo que te necesita: permisos/preguntas pendientes + sesiones que terminaron con una pregunta para ti. */
+function necesitan() {
+  const out = S.pend.map((p) => ({ tipo: "pend", p, s: sesionDe(p.session_id) }));
+  const ya = new Set(S.pend.map((p) => p.session_id));
+  for (const s of S.sesiones) {
+    if (ya.has(s.session_id) || s.state === "cerrada") continue;
+    if (s.state === "necesita_input") out.push({ tipo: "input", s });
+    else if (s.state === "esperando" && s.asks_question) out.push({ tipo: "pregunta", s });
+  }
+  return out.sort((a, b) => Date.parse(b.s?.last_activity ?? 0) - Date.parse(a.s?.last_activity ?? 0));
+}
+
+// ---------- navegación ----------
 function leerRuta() {
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("s")) return { v: "sesion", id: h.get("s") };
-  if (h.get("p")) return { v: h.get("f") ? "texto" : "proyecto", slug: h.get("p"), f: h.get("f") };
+  if (h.get("s")) return { v: "chat", id: h.get("s") };
+  if (h.get("h")) return { v: "hilo", slug: h.get("h"), f: h.get("f") };
+  if (h.get("p")) return { v: "proyecto", slug: h.get("p"), t: h.get("t") || "pasos" };
+  if (h.has("buscar")) return { v: "buscar", q: h.get("q") ?? "" };
   const v = location.hash.slice(1);
-  return { v: ["proyectos", "buscar", "mas", "nueva", "vscode"].includes(v) ? v : "sesiones" };
+  return { v: ["chats", "proyectos", "nueva"].includes(v) ? v : "inicio" };
 }
-const TAB_DE = { sesiones: "sesiones", sesion: "sesiones", proyectos: "proyectos", proyecto: "proyectos", texto: "proyectos", buscar: "buscar", mas: "mas", nueva: "mas", vscode: "mas" };
-
-function ir(hash) {
-  if (`#${hash}` === location.hash || (!hash && !location.hash)) { firma = ""; refrescar(true); return; }
-  history.pushState({ dentro: true }, "", hash ? `#${hash}` : location.pathname);
-  ruta = leerRuta(); firma = ""; window.scrollTo(0, 0); refrescar(true);
+const TAB = { inicio: "inicio", chats: "chats", chat: "chats", buscar: "chats", proyectos: "proyectos", proyecto: "proyectos", hilo: "proyectos", nueva: "inicio" };
+function ir(hash, { reemplazar = false } = {}) {
+  const url = hash ? `#${hash}` : location.pathname;
+  if (reemplazar) history.replaceState({ dentro: history.state?.dentro ?? false }, "", url);
+  else history.pushState({ dentro: true }, "", url);
+  ruta = leerRuta(); S.firma = ""; window.scrollTo(0, 0); cambioDeChat(); refrescar(true);
 }
-window.addEventListener("popstate", () => { ruta = leerRuta(); firma = ""; refrescar(true); });
-// Un cambio de hash a mano (o un enlace #…) también navega.
-window.addEventListener("hashchange", () => { const r = leerRuta(); if (JSON.stringify(r) !== JSON.stringify(ruta)) { ruta = r; firma = ""; window.scrollTo(0, 0); refrescar(true); } });
+window.addEventListener("popstate", () => { ruta = leerRuta(); S.firma = ""; refrescar(true); });
+window.addEventListener("hashchange", () => { const r = leerRuta(); if (JSON.stringify(r) !== JSON.stringify(ruta)) { ruta = r; S.firma = ""; refrescar(true); } });
 function atras() {
   if (history.state?.dentro) { history.back(); return; }
-  ir(ruta.v === "sesion" ? "" : ruta.v === "texto" ? `p=${ruta.slug}` : ruta.v === "proyecto" ? "proyectos" : ruta.v === "nueva" || ruta.v === "vscode" ? "mas" : "");
+  const padre = { chat: "chats", buscar: "chats", hilo: `p=${encodeURIComponent(ruta.slug ?? "")}&t=hilos`, proyecto: "proyectos", nueva: "" }[ruta.v] ?? "";
+  ir(padre, { reemplazar: true });
 }
 
-function marco({ titulo: t, atrasVisible, composer = false, fab = false }) {
+function marco({ t, sub = "", atras: conAtras = false, fab = false, buscar = true }) {
   $("#title").textContent = t;
-  $("#back").hidden = !atrasVisible;
-  $("#composer").hidden = !composer;
-  $("#tabbar").hidden = composer;
+  $("#subtitle").textContent = sub;
+  $("#back").hidden = !conAtras;
+  $("#act-search").hidden = !buscar;
   $("#fab").hidden = !fab || !CFG.sesiones_cli;
-  for (const b of document.querySelectorAll("#tabbar [data-tab]")) b.classList.toggle("on", b.dataset.tab === TAB_DE[ruta.v]);
+  document.body.classList.toggle("en-chat", ruta.v === "chat");
+  $("#dock").hidden = ruta.v !== "chat";
+  for (const b of document.querySelectorAll("#tabs [data-tab]")) b.classList.toggle("on", b.dataset.tab === TAB[ruta.v]);
 }
-const pintar = (html, f) => { if (f !== undefined && f === firma) return false; firma = f ?? ""; $("#main").innerHTML = html; return true; };
-
-// ---------- Sesiones ----------
-async function cargarSesiones() {
-  const j = await getJ("/api/sesiones?hours=48");
-  todasLasSesiones = j.sessions ?? [];
-  // Fuera: archivadas, incógnito, vacías y las llamadas sueltas sin interfaz (escribano: claude -p de otro proceso).
-  sesiones = (j.sessions ?? []).filter((s) => !s.archived && !s.incognito && s.state !== "vacia" && !(s.entrypoint === "sdk-cli" && s.motor === "otro"));
+/** Pinta la vista solo si cambió algo (firma), para no mover el scroll ni el foco en cada refresco. */
+function pintar(html, firma) {
+  if (firma !== undefined && firma === S.firma) return false;
+  S.firma = firma ?? "";
+  $("#view").innerHTML = html;
+  return true;
 }
-
-function tarjeta(s) {
-  const esp = teEspera(s);
-  const snip = s.state === "necesita_input" ? s.needs_input_detail : plano(s.last_response) || plano(s.last_prompt);
-  const repo = s.repos?.[0] ?? s.workspace ?? "";
-  return `<button class="m-card ${esp ? "espera" : ""}" data-s="${esc(s.session_id)}">
-    <div class="t"><i class="dot ${esc(s.state)}"></i><span>${esc(titulo(s))}</span>${s.unseen ? `<b class="unseen">nuevo</b>` : ""}</div>
-    <div class="meta">${esc(LABEL[s.state] ?? s.state)}${s.motor === "panel" ? " · CLI" : ""}${repo ? ` · ${esc(repo)}` : ""} · ${esc(ago(s.last_activity))}</div>
-    ${snip ? `<div class="snip">${esc(String(snip).slice(0, 220))}</div>` : ""}
-  </button>`;
+function insignia() {
+  const n = necesitan().length;
+  const b = $("#badge"); b.hidden = !n; b.textContent = n > 9 ? "9+" : String(n);
+  document.title = n ? `(${n}) Claude · Sesiones` : "Claude · Sesiones";
 }
 
-function vistaSesiones() {
-  marco({ titulo: "Sesiones", atrasVisible: false, fab: true });
-  const vivas = sesiones.filter((s) => s.state !== "cerrada");
-  const grupos = [
-    ["Te esperan", "espera", vivas.filter(teEspera)],
-    ["Trabajando", "", vivas.filter((s) => s.state === "trabajando")],
-    ["Tu turno", "", vivas.filter((s) => s.state === "esperando" && !s.asks_question)],
-    ["En pausa", "", vivas.filter((s) => s.state === "en_pausa")],
-    ["Cerradas hoy", "", sesiones.filter((s) => s.state === "cerrada" && Date.now() - Date.parse(s.last_activity ?? 0) < 12 * 3600e3).slice(0, 8)],
-  ].filter(([, , xs]) => xs.length);
-  const ord = (xs) => xs.sort((a, b) => (b.pinned - a.pinned) || Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
-  const html = (grupos.length ? grupos.map(([t, cls, xs]) => `<div class="m-group ${cls}">${t}<span class="n">${xs.length}</span></div>${ord(xs).map(tarjeta).join("")}`).join("")
-    : `<div class="m-empty">No hay sesiones abiertas.</div>`) + `<div class="m-pad"></div>`;
-  pintar(html, JSON.stringify(["L", sesiones.map((s) => [s.session_id, s.state, s.last_activity, s.unseen, s.asks_question])]));
-}
-
-async function vistaSesion(id, forzar) {
-  const s = sesiones.find((x) => x.session_id === id);
-  const [det, pend] = await Promise.all([getJ(`/api/sesiones/${id}/detalle`).catch(() => ({})), getJ(`/api/sesiones/${id}/pendiente`).catch(() => ({}))]);
-  if (ruta.v !== "sesion" || ruta.id !== id) return;
-  const turnos = (det.turns ?? []).slice(-8);
-  const f = JSON.stringify(["S", id, s?.state, s?.last_activity, pend?.id ?? null, turnos.length, turnos.at(-1)?.reply?.length, turnos.at(-1)?.tool_count, (s?.assets ?? []).length]);
-  const escribe = s ? puedeEscribir(s) : false;
-  marco({ titulo: s ? titulo(s) : "Sesión", atrasVisible: true, composer: escribe });
-  if (f === firma && !forzar) return;
-
-  let ask = "";
-  if (pend && pend.kind) {
-    const p = pend;
-    const cuerpo = p.kind === "command" ? `<pre>${esc(p.detail?.command)}</pre>` : p.kind === "plan" ? `<pre>${esc(p.detail?.plan)}</pre>`
-      : p.kind === "edit" ? `<div class="m-note">${esc(p.detail?.file_path ?? "")}</div>` : p.kind === "tool" ? `<pre>${esc(p.detail?.input)}</pre>` : "";
+// ---------- Inicio ----------
+function tarjetaNecesita(x) {
+  const s = x.s, id = s?.session_id ?? x.p?.session_id;
+  const head = `<div class="head"><i class="dot necesita_input"></i><b>${esc(titulo(s ?? x.p))}</b><time>${esc(ago(s?.last_activity))}</time></div>
+    <div class="where">${esc(repoDe(s) || x.p?.workspace || "")}${s?.motor === "panel" ? " · CLI" : ""}</div>`;
+  const abrir = `<button class="btn ghost sm" data-ir="s=${esc(id)}">Abrir ${ICO.open}</button>`;
+  if (x.tipo === "pend") {
+    const p = x.p, d = p.detail ?? {};
     if (p.kind === "choice") {
-      ask = `<div class="m-ask">${(p.questions ?? []).slice(0, 1).map((q) => `<div class="q">${esc(q.question)}</div>
-        <div class="m-btns">${q.options.map((o) => `<button class="m-btn opt" data-opt="${esc(o.label)}">${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</button>`).join("")}</div>`).join("")}
-        ${(p.questions ?? []).length > 1 ? `<div class="m-note">Tiene más preguntas: respóndelas en el PC.</div>` : ""}</div>`;
-    } else {
-      ask = `<div class="m-ask"><div class="q">${esc(p.summary ?? "Pide permiso")}</div>${cuerpo}
-        <div class="m-btns"><button class="m-btn ok" data-keys="1">Aprobar</button><button class="m-btn no" data-keys="2">Rechazar</button></div></div>`;
+      const q = (p.questions ?? [])[0];
+      return `<div class="card urge">${head}<div class="what">${esc(q?.question ?? p.summary)}</div>
+        <div class="acts">${(q?.options ?? []).map((o) => `<button class="btn opt" data-opt="${esc(o.label)}" data-sid="${esc(id)}">${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</button>`).join("")}</div>
+        ${(p.questions ?? []).length > 1 ? `<div class="why">Tiene ${p.questions.length} preguntas: la primera aquí, el resto en el PC.</div>` : ""}
+        <div class="acts">${abrir}</div></div>`;
     }
-  } else if (s?.state === "necesita_input" && s.needs_input_detail) {
-    ask = `<div class="m-ask"><div class="q">${esc(s.needs_input_detail)}</div>
-      <div class="m-btns"><button class="m-btn ok" data-keys="1">Aprobar</button><button class="m-btn no" data-keys="2">Rechazar</button></div></div>`;
+    const cuerpo = d.command ?? d.plan ?? (p.kind === "edit" ? d.file_path : d.input) ?? "";
+    return `<div class="card urge">${head}<div class="what">${esc(p.summary ?? "Pide permiso")}</div>
+      ${cuerpo ? `<pre data-expand>${esc(cuerpo)}</pre>` : ""}
+      ${p.risky ? `<div class="why">⚠ Revísalo: ${esc(p.risk_reason ?? "comando con riesgo")}</div>` : ""}
+      <div class="acts"><button class="btn ok grow" data-keys="1" data-sid="${esc(id)}">${ICO.check}Aprobar</button>
+        <button class="btn no grow" data-keys="2" data-sid="${esc(id)}">${ICO.x}Rechazar</button></div>
+      <div class="acts">${abrir}</div></div>`;
   }
-  const archivos = (s?.assets ?? []).filter((a) => a.exists).slice(0, 12);
-  const archivosHtml = archivos.length ? `<div class="m-sec">Archivos de la sesión</div><div class="m-box">${archivos.map(archivoHtml).join("")}</div>` : "";
-  const conv = turnos.map((t) => `<div class="m-turn">
-      ${t.prompt ? `<div class="m-you">${esc(t.prompt)}</div>` : ""}
-      ${t.tool_count ? `<div class="m-tools">· ${t.tool_count} herramienta${t.tool_count === 1 ? "" : "s"}${t.tools?.at(-1)?.label ? ` · última: ${esc(t.tools.at(-1).label)}` : ""}</div>` : ""}
-      ${t.reply ? `<div class="m-reply">${md(t.reply)}</div>` : ""}
-      <div class="m-at">${esc(ago(t.end_at ?? t.at))}</div>
-    </div>`).join("");
-  const abajo = window.innerHeight + window.scrollY >= document.body.scrollHeight - 140;
-  pintar(`<div class="m-state"><i class="dot ${esc(s?.state ?? "")}"></i>${esc(LABEL[s?.state] ?? "")}${s?.repos?.[0] ? ` · ${esc(s.repos[0])}` : ""}${s?.git_branch ? ` · ${esc(s.git_branch)}` : ""}</div>
-    ${ask}
-    ${!escribe && s ? `<div class="m-note" style="margin-top:10px">${s.motor === "otro" ? "La maneja otro proceso (una terminal): respóndela ahí." : "No está abierta en VS Code: no se puede responder desde aquí."}</div>` : ""}
-    ${conv || `<div class="m-empty">Sin conversación todavía.</div>`}
-    ${archivosHtml}
-    <div class="m-pad"></div>`, f);
-  if (abajo || forzar) window.scrollTo(0, document.body.scrollHeight);
+  if (x.tipo === "input") {
+    return `<div class="card urge">${head}<div class="what">${esc(s.needs_input_detail ?? "Espera tu respuesta en VS Code")}</div>
+      <div class="acts"><button class="btn ok grow" data-keys="1" data-sid="${esc(id)}">${ICO.check}Aprobar</button>
+        <button class="btn no grow" data-keys="2" data-sid="${esc(id)}">${ICO.x}Rechazar</button></div>
+      <div class="acts">${abrir}</div></div>`;
+  }
+  // Terminó con una pregunta: lo último que dijo + respuestas rápidas.
+  const final = plano(s.last_response);
+  const cola = final.length > 320 ? `…${final.slice(-320)}` : final;
+  return `<div class="card urge">${head}<div class="quote">${esc(cola)}</div>
+    <div class="acts">${puedeEscribir(s) ? RAPIDAS.slice(0, 3).map((r) => `<button class="btn sm" data-rapida="${esc(r)}" data-sid="${esc(id)}">${esc(r)}</button>`).join("") : ""}
+      <button class="btn pri sm" data-ir="s=${esc(id)}">Responder…</button></div></div>`;
+}
+
+function filaSesion(s, { sub } = {}) {
+  const linea = sub ?? (s.state === "trabajando" ? (s.last_action?.label ?? s.last_action?.tool ?? "Trabajando…") : plano(s.last_response) || plano(s.last_prompt));
+  return `<button class="row" data-ir="s=${esc(s.session_id)}"><i class="dot ${esc(s.state)}"></i>
+    <span class="main"><b><span>${esc(titulo(s))}</span><time>${esc(ago(s.last_activity))}</time></b><span class="sub">${esc(repoDe(s))}${repoDe(s) && linea ? " · " : ""}${esc(String(linea ?? "").slice(0, 160))}</span></span>
+    ${s.unseen ? `<i class="new"></i>` : ""}</button>`;
+}
+
+function vistaInicio() {
+  marco({ t: "Inicio", fab: true });
+  const nec = necesitan();
+  const vivas = S.sesiones.filter((s) => s.state !== "cerrada");
+  const enNec = new Set(nec.map((x) => x.s?.session_id ?? x.p?.session_id));
+  const trab = vivas.filter((s) => s.state === "trabajando" && !enNec.has(s.session_id));
+  const turno = vivas.filter((s) => s.state === "esperando" && !enNec.has(s.session_id))
+    .sort((a, b) => Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
+  const pausa = vivas.filter((s) => s.state === "en_pausa").length;
+  const html = `
+    ${nec.length ? `<div class="sec urge">Te necesitan <span class="n">${nec.length}</span></div>${nec.map(tarjetaNecesita).join("")}`
+      : `<div class="hero-ok"><div class="big">✓</div><b>Nada te espera</b>${trab.length ? `${trab.length} sesión${trab.length === 1 ? "" : "es"} trabajando` : "Todo tranquilo"}</div>`}
+    ${trab.length ? `<div class="sec">Trabajando <span class="n">${trab.length}</span></div><div class="list">${trab.map((s) => filaSesion(s)).join("")}</div>` : ""}
+    ${turno.length ? `<div class="sec">Tu turno <span class="n">${turno.length}</span>${turno.length > 5 ? `<button class="more" data-ir="chats">Ver todas</button>` : ""}</div>
+      <div class="list">${turno.slice(0, 5).map((s) => filaSesion(s)).join("")}</div>` : ""}
+    ${pausa ? `<div class="sec">En pausa <span class="n">${pausa}</span><button class="more" data-ir="chats">Ver en Chats</button></div>` : ""}`;
+  pintar(html, JSON.stringify(["I", S.pend.map((p) => [p.session_id, p.summary]), S.sesiones.map((s) => [s.session_id, s.state, s.last_activity, s.unseen, s.asks_question, s.last_action?.at])]));
+}
+
+// ---------- Chats ----------
+function vistaChats() {
+  marco({ t: "Chats", fab: true });
+  const f = S.filtro.trim().toLowerCase();
+  const base = S.verTodas ? S.sesiones : S.sesiones.filter((s) => s.state !== "cerrada");
+  const xs = base.filter((s) => !f || `${titulo(s)} ${repoDe(s)} ${s.git_branch ?? ""}`.toLowerCase().includes(f))
+    .sort((a, b) => (b.pinned - a.pinned) || Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
+  const lista = xs.length ? `<div class="list" style="margin-top:12px">${xs.map((s) => filaSesion(s)).join("")}</div>`
+    : `<div class="empty">${f ? "Ningún chat coincide." : "No hay chats abiertos."}</div>`;
+  const cuerpo = `${lista}${f ? `<div style="text-align:center;margin:16px"><button class="btn" data-buscar-todo>${ICO.search} Buscar «${esc(S.filtro.trim())}» en las conversaciones</button></div>` : ""}`;
+  const firma = JSON.stringify(["C", f, S.verTodas, xs.map((s) => [s.session_id, s.state, s.last_activity, s.unseen])]);
+  if (!$("#view .filter[data-chats]")) {
+    S.firma = "";
+    $("#view").innerHTML = `<div class="filter" data-chats>${ICO.search}<input type="search" id="filtro" placeholder="Filtrar por nombre o repo" value="${esc(S.filtro)}" enterkeyhint="search"></div>
+      <div class="seg"><button data-ver="0" class="${S.verTodas ? "" : "on"}">Abiertos</button><button data-ver="1" class="${S.verTodas ? "on" : ""}">Últimas 48 h</button></div>
+      <div id="chats-lista"></div>`;
+  }
+  if (firma === S.firma) return;
+  S.firma = firma;
+  for (const b of document.querySelectorAll("[data-ver]")) b.classList.toggle("on", (b.dataset.ver === "1") === S.verTodas);
+  $("#chats-lista").innerHTML = cuerpo;
+}
+
+// ---------- Chat ----------
+async function vistaChat(id, forzar) {
+  const n = S.turnos[id] ?? 10;
+  const [det, pend] = await Promise.all([getJ(`/api/sesiones/${id}/detalle?turnos=${n}`).catch(() => ({})), getJ(`/api/sesiones/${id}/pendiente`).catch(() => ({}))]);
+  if (ruta.v !== "chat" || ruta.id !== id) return;
+  const s = sesionDe(id);
+  marco({ t: titulo(s), sub: [repoDe(s), s?.git_branch, s ? LABEL[s.state] : ""].filter(Boolean).join(" · "), atras: true, buscar: false });
+  pintarDock(s, pend);
+  const turnos = det.turns ?? [];
+  const firma = JSON.stringify(["S", id, s?.state, s?.last_activity, s?.last_action?.at, turnos.length, turnos.at(-1)?.reply?.length, turnos.at(-1)?.tool_count, [...S.abiertas]]);
+  if (firma === S.firma && !forzar) return;
+  const abajo = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+  const msgs = turnos.map((t, i) => {
+    const k = `${id}:${i}:${t.at}`;
+    const tools = t.tools ?? [];
+    return `${t.prompt ? `<div class="msg you"><div class="bubble">${esc(t.prompt)}</div><div class="meta">${esc(ago(t.at))}</div></div>` : ""}
+      ${tools.length ? `<button class="tools" data-tools="${esc(k)}">⚙ ${tools.length} paso${tools.length === 1 ? "" : "s"}${tools.at(-1)?.label ? ` · ${esc(tools.at(-1).label)}` : ""}</button>
+        ${S.abiertas.has(k) ? `<div class="tools-list">${tools.slice(-40).map((x) => `<div>${esc(x.tool)} · ${esc(x.label ?? "")}</div>`).join("")}</div>` : ""}` : ""}
+      ${t.reply ? `<div class="msg claude"><div class="bubble">${md(t.reply)}</div><div class="meta">${esc(ago(t.end_at ?? t.at))}</div></div>` : ""}`;
+  }).join("");
+  const trabajando = s?.state === "trabajando" ? `<div class="working"><i class="dot trabajando"></i>Trabajando${s.last_action?.label ? ` · ${esc(s.last_action.label)}` : "…"}</div>` : "";
+  pintar(`<div class="thread">${det.hay_mas ? `<button class="btn sm ghost load-more" data-mas>Ver mensajes anteriores</button>` : ""}
+    ${msgs || `<div class="empty">Sin mensajes todavía.</div>`}${trabajando}</div>`, firma);
+  if (abajo || forzar) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   if (s?.unseen) post(`/api/sesiones/${id}/meta`, { seen: true });
 }
 
-function archivoHtml(a) {
-  const nombre = a.name ?? String(a.path).split(/[\\/]/).pop();
-  const sub = `${esc(a.op ?? "")} · ${esc(ago(a.mtime ?? a.at))}${a.servable ? "" : " · solo en el PC"}`;
-  return a.servable ? `<a class="m-file" href="${esc(viewUrl(a.path))}" target="_blank" rel="noopener"><span class="ext">${esc(a.ext ?? "")}</span><span class="grow">${esc(nombre)}<span>${sub}</span></span><span class="chev">›</span></a>`
-    : `<div class="m-file"><span class="ext">${esc(a.ext ?? "")}</span><span class="grow">${esc(nombre)}<span>${sub}</span></span></div>`;
+function pintarDock(s, pend) {
+  const ask = $("#ask"), chips = $("#chips"), comp = $("#composer");
+  let html = "";
+  if (pend?.kind) {
+    const d = pend.detail ?? {};
+    if (pend.kind === "choice") {
+      const q = (pend.questions ?? [])[0];
+      html = `<div class="t"><i class="dot necesita_input"></i>${esc(q?.question ?? pend.summary)}</div>
+        <div class="acts">${(q?.options ?? []).map((o) => `<button class="btn opt" data-opt="${esc(o.label)}" data-sid="${esc(s?.session_id)}">${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</button>`).join("")}</div>`;
+    } else {
+      const cuerpo = d.command ?? d.plan ?? (pend.kind === "edit" ? d.file_path : d.input) ?? "";
+      html = `<div class="t"><i class="dot necesita_input"></i>${esc(pend.summary ?? "Pide permiso")}</div>${cuerpo ? `<pre>${esc(cuerpo)}</pre>` : ""}
+        <div class="acts"><button class="btn ok grow" data-keys="1" data-sid="${esc(s?.session_id)}">${ICO.check}Aprobar</button><button class="btn no grow" data-keys="2" data-sid="${esc(s?.session_id)}">${ICO.x}Rechazar</button></div>`;
+    }
+  } else if (s?.state === "necesita_input") {
+    html = `<div class="t"><i class="dot necesita_input"></i>${esc(s.needs_input_detail ?? "Espera tu respuesta")}</div>
+      <div class="acts"><button class="btn ok grow" data-keys="1" data-sid="${esc(s.session_id)}">${ICO.check}Aprobar</button><button class="btn no grow" data-keys="2" data-sid="${esc(s.session_id)}">${ICO.x}Rechazar</button></div>`;
+  }
+  if (ask.dataset.html !== html) { ask.innerHTML = html; ask.dataset.html = html; }
+  ask.hidden = !html;
+  const escribe = puedeEscribir(s);
+  const chipsHtml = escribe && s?.state === "esperando" ? RAPIDAS.map((r) => `<button type="button" data-rapida="${esc(r)}" data-sid="${esc(s.session_id)}">${esc(r)}</button>`).join("") : "";
+  if (chips.dataset.html !== chipsHtml) { chips.innerHTML = chipsHtml; chips.dataset.html = chipsHtml; }
+  chips.hidden = !chipsHtml;
+  comp.hidden = !escribe;
+  let nope = $("#dock .nope");
+  if (!escribe) {
+    if (!nope) { nope = document.createElement("div"); nope.className = "nope"; $("#dock").appendChild(nope); }
+    nope.textContent = !s ? "" : s.motor === "otro" ? "La maneja otro proceso (una terminal): respóndela ahí." : s.state === "cerrada" ? "Sesión cerrada." : "No está abierta en VS Code: no se puede responder desde aquí.";
+  } else nope?.remove();
 }
 
-async function responder(body) {
-  document.querySelectorAll(".m-ask .m-btn").forEach((b) => { b.disabled = true; });
+async function responder(sid, body) {
+  const btns = document.querySelectorAll(`[data-sid="${CSS.escape(sid)}"]`);
+  btns.forEach((b) => { b.disabled = true; });
   toast(body.keys?.[0] === "2" ? "Rechazando…" : body.options ? "Eligiendo…" : "Aprobando…", 15000);
-  const r = await post(`/api/sesiones/${ruta.id}/responder`, body);
-  toast(r.ok ? "Listo" : `No se pudo: ${razon(r)}. Respóndela en el PC.`, r.ok ? 2000 : 6000);
-  if (!r.ok) document.querySelectorAll(".m-ask .m-btn").forEach((b) => { b.disabled = false; });
-  await refrescar(true);
+  const r = await post(`/api/sesiones/${sid}/responder`, body);
+  toast(r.ok ? "Listo" : `No se pudo: ${razon(r)}. Hazlo en el PC.`, r.ok ? 1800 : 6000);
+  if (!r.ok) btns.forEach((b) => { b.disabled = false; });
+  S.firma = ""; await refrescar(true);
 }
 
-async function enviar(e) {
-  e.preventDefault();
-  const ta = $("#text"), text = ta.value.trim();
-  if (!text || ruta.v !== "sesion") return;
-  const btn = $("#send"); btn.disabled = true;
-  toast("Enviando…", 20000);
-  const r = await post(`/api/sesiones/${ruta.id}/enviar`, { text });
-  btn.disabled = false;
-  if (r.ok) { ta.value = ""; autoAlto(); toast("Enviado", 1800); await refrescar(true); }
-  else toast(`No se envió: ${razon(r)}. Tu texto sigue en la caja.`, 7000);
+async function enviarTexto(sid, text) {
+  const r = await post(`/api/sesiones/${sid}/enviar`, { text });
+  if (!r.ok) toast(`No se envió: ${razon(r)}.`, 6500);
+  else toast("Enviado", 1500);
+  return r.ok;
 }
-function autoAlto() { const ta = $("#text"); ta.style.height = "auto"; ta.style.height = `${Math.min(ta.scrollHeight, window.innerHeight * 0.4)}px`; }
+async function enviarComposer(e) {
+  e?.preventDefault();
+  const ta = $("#text"), text = ta.value.trim();
+  if (!text || ruta.v !== "chat") return;
+  const btn = $("#send"); btn.disabled = true;
+  const ok = await enviarTexto(ruta.id, text);
+  btn.disabled = false;
+  if (ok) { ta.value = ""; guardarBorrador(); alto(); S.firma = ""; await refrescar(true); }
+}
+function alto() {
+  const ta = $("#text"), max = innerHeight * 0.38;
+  ta.style.height = "auto"; ta.style.height = `${Math.min(ta.scrollHeight, max)}px`;
+  ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden";
+}
+function guardarBorrador() { if (ruta.v === "chat") { try { sessionStorage.setItem(`m-borrador:${ruta.id}`, $("#text").value); } catch {} } }
+function cargarBorrador() { try { $("#text").value = ruta.v === "chat" ? sessionStorage.getItem(`m-borrador:${ruta.id}`) ?? "" : ""; } catch {} alto(); }
 
 // ---------- Proyectos ----------
-async function cargarFlujos() { flujos = await getJ("/api/flujos"); }
-const proyectosVisibles = () => (flujos?.projects ?? []).filter((p) => !p.archivado && p.slug !== "sueltos");
+const proyectos = () => (S.flujos?.projects ?? []).filter((p) => !p.archivado && p.slug !== "sueltos");
+const proyecto = (slug) => (S.flujos?.projects ?? []).find((p) => p.slug === slug);
 
 function vistaProyectos() {
-  marco({ titulo: "Proyectos", atrasVisible: false });
-  if (!flujos) { pintar(`<div class="m-empty">Cargando…</div>`); return; }
-  const ps = proyectosVisibles().sort((a, b) => ((b.overview?.te_espera ?? 0) - (a.overview?.te_espera ?? 0)) || Date.parse(b.ficha_mtime ?? 0) - Date.parse(a.ficha_mtime ?? 0));
-  const html = ps.length ? `<div class="m-box" style="margin-top:12px">${ps.map((p) => {
-    const vivos = (p.chats ?? []).filter((c) => c.alive).length, esp = p.overview?.te_espera ?? 0;
-    return `<button class="m-row" data-p="${esc(p.slug)}"><span class="grow"><b>${esc(p.title || p.slug)}</b><span>${esc(plano(p.estado).slice(0, 90) || p.slug)}</span></span>
-      ${esp ? `<span class="m-pill red">${esp} te espera${esp === 1 ? "" : "n"}</span>` : vivos ? `<span class="m-pill blue">${vivos} abierto${vivos === 1 ? "" : "s"}</span>` : ""}<span class="chev">›</span></button>`;
-  }).join("")}</div><div class="m-pad"></div>` : `<div class="m-empty">No hay proyectos.</div>`;
-  pintar(html, JSON.stringify(["P", ps.map((p) => [p.slug, p.ficha_mtime, p.overview?.te_espera, (p.chats ?? []).filter((c) => c.alive).length])]));
+  marco({ t: "Proyectos" });
+  if (!S.flujos) { pintar(`<div class="skel"></div><div class="skel"></div><div class="skel"></div>`, "Pcarga"); return; }
+  const ps = proyectos().map((p) => ({ p, esp: p.overview?.te_espera ?? 0, vivos: (p.chats ?? []).filter((c) => c.alive).length }))
+    .sort((a, b) => (b.esp - a.esp) || (b.vivos - a.vivos) || Date.parse(b.p.ficha_mtime ?? 0) - Date.parse(a.p.ficha_mtime ?? 0));
+  const html = ps.length ? `<div class="list" style="margin-top:12px">${ps.map(({ p, esp, vivos }) => `<button class="row" data-ir="p=${esc(encodeURIComponent(p.slug))}">
+      <span class="main"><b><span>${esc(p.title || p.slug)}</span><time>${esc(ago(p.ficha_mtime))}</time></b><span class="sub two">${esc(plano(p.estado) || "—")}</span></span>
+      ${esp ? `<span class="pill red">${esp}</span>` : vivos ? `<span class="pill blue">${vivos} abierto${vivos === 1 ? "" : "s"}</span>` : ""}<span class="chev">${ICO.chev}</span></button>`).join("")}</div>`
+    : `<div class="empty">No hay proyectos.</div>`;
+  pintar(html, JSON.stringify(["P", ps.map(({ p, esp, vivos }) => [p.slug, p.ficha_mtime, esp, vivos])]));
 }
 
-function vistaProyecto(slug) {
-  const p = (flujos?.projects ?? []).find((x) => x.slug === slug);
-  marco({ titulo: p ? (p.title || p.slug) : slug, atrasVisible: true });
-  if (!flujos) { pintar(`<div class="m-empty">Cargando…</div>`); return; }
-  if (!p) { pintar(`<div class="m-empty">No encontré el proyecto ${esc(slug)}.</div>`); return; }
+async function vistaProyecto(slug, tab) {
+  const p = proyecto(slug);
+  marco({ t: p ? (p.title || p.slug) : slug, sub: p ? `${(p.hilos ?? []).length} hilos · ${(p.chats ?? []).length} chats` : "", atras: true });
+  if (!S.flujos) { pintar(`<div class="skel"></div><div class="skel"></div>`, "PRcarga"); return; }
+  if (!p) { pintar(`<div class="empty">No encontré el proyecto «${esc(slug)}».</div>`, "PRx"); return; }
   const cli = !!CFG.sesiones_cli;
-  const hilos = (p.hilos ?? []).filter((h) => h.overview?.estado !== "resuelto");
-  const resueltos = (p.hilos ?? []).length - hilos.length;
-  const chats = (p.chats ?? []).slice(0, 8);
-  const html = `
-    ${p.estado ? `<div class="m-note m-clamp" style="margin-top:12px">${esc(plano(p.estado))}</div>` : ""}
-    <div class="m-actions" style="margin-top:12px">
-      ${cli ? `<button class="m-btn primary" data-nueva="retomar">▶ Retomar proyecto</button>` : ""}
-      <button class="m-btn" data-texto="">Ver ficha</button>
-    </div>
-    ${(p.reservas ?? []).length ? `<div class="m-sec">En curso / reservas</div><div class="m-box">${p.reservas.map((r) => `<div>${esc(r.hilo || "—")} · <span class="mono">${esc(r.target || r.raw)}</span>${r.stale ? " · <b>vencida</b>" : ""}</div>`).join("")}</div>` : ""}
-    ${(p.proximos ?? []).length ? `<div class="m-sec">Próximos pasos</div><div class="m-box"><ol>${p.proximos.map((x, i) => `<li>${md(x).replace(/^<p>|<\/p>$/g, "")}${cli ? ` <button class="m-pill blue" data-paso="${i}">▶ iniciar</button>` : ""}</li>`).join("")}</ol></div>` : ""}
-    ${(p.bloqueos ?? []).length ? `<div class="m-sec">Bloqueos</div><div class="m-box"><ol>${p.bloqueos.map((x) => `<li>${md(x).replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ol></div>` : ""}
-    <div class="m-sec">Hilos${resueltos ? ` <span style="text-transform:none;font-weight:400">· ${resueltos} resuelto${resueltos === 1 ? "" : "s"}</span>` : ""}</div>
-    <div class="m-box">${hilos.length ? hilos.map((h) => `<button class="m-row" data-texto="${esc(h.file)}"><span class="grow"><b>${esc(h.name)}</b><span>${esc(h.overview?.estado ?? "")}${h.overview?.motivo ? ` · ${esc(h.overview.motivo)}` : ""}</span></span>${h.session_info?.alive ? `<span class="m-pill blue">abierto</span>` : ""}<span class="chev">›</span></button>`).join("") : `<div class="m-note">Sin hilos abiertos.</div>`}</div>
-    ${chats.length ? `<div class="m-sec">Chats del proyecto</div><div class="m-box">${chats.map((c) => `<button class="m-row" data-s="${esc(c.session_id)}"><i class="dot ${esc(c.alive ? c.state : "cerrada")}"></i><span class="grow"><b>${esc(c.tema && c.tema !== "(sin resumir)" ? c.tema : c.title ?? c.session_id.slice(0, 8))}</b><span>${c.hilo ? `hilo ${esc(c.hilo)} · ` : ""}${esc(c.alive ? LABEL[c.state] ?? c.state : ago(c.last_activity))}</span></span><span class="chev">›</span></button>`).join("")}</div>` : ""}
-    <div class="m-pad"></div>`;
-  pintar(html, JSON.stringify(["PR", slug, p.ficha_mtime, p.proximos, (p.hilos ?? []).map((h) => [h.file, h.mtime, h.overview?.estado, h.session_info?.alive]), chats.map((c) => [c.session_id, c.state, c.alive])]));
+  const tabs = [["pasos", "Pasos"], ["hilos", "Hilos"], ["chats", "Chats"], ["ficha", "Ficha"]];
+  let cuerpo = "";
+  if (tab === "pasos") {
+    cuerpo = `${(p.proximos ?? []).length ? `<div class="sec">Próximos pasos</div><ol class="steps">${p.proximos.map((x, i) => `<li><span class="num">${i + 1}</span><span class="txt">${mdLinea(x)}</span>
+        ${cli ? `<button class="go" data-paso="${i}" aria-label="Arrancar este paso">${ICO.play}</button>` : ""}</li>`).join("")}</ol>` : `<div class="empty">Sin próximos pasos en la ficha.</div>`}
+      ${(p.bloqueos ?? []).length ? `<div class="sec">Bloqueos</div><ol class="steps warn">${p.bloqueos.map((x) => `<li><span class="num">!</span><span class="txt">${mdLinea(x)}</span></li>`).join("")}</ol>` : ""}
+      ${(p.reservas ?? []).length ? `<div class="sec">En curso</div><div class="list">${p.reservas.map((r) => `<div class="row"><span class="main"><b><span>${esc(r.hilo || "—")}</span>${r.stale ? `<span class="pill amber">vencida</span>` : ""}</b><span class="sub mono">${esc(r.target || r.raw)}</span></span></div>`).join("")}</div>` : ""}`;
+  } else if (tab === "hilos") {
+    const hs = (p.hilos ?? []).slice().sort((a, b) => (a.overview?.estado === "resuelto") - (b.overview?.estado === "resuelto") || Date.parse(b.mtime ?? 0) - Date.parse(a.mtime ?? 0));
+    cuerpo = hs.length ? `<div class="list" style="margin-top:12px">${hs.map((h) => {
+      const est = h.overview?.estado ?? "", cls = est === "te_espera" ? "red" : est === "trabajando" ? "blue" : est === "resuelto" ? "green" : "";
+      return `<button class="row" data-ir="h=${esc(encodeURIComponent(p.slug))}&f=${esc(encodeURIComponent(h.file))}"><span class="main"><b><span>${esc(h.name)}</span><time>${esc(ago(h.mtime))}</time></b>
+        <span class="sub">${esc(h.overview?.motivo ?? plano(h.estado))}</span></span>${est ? `<span class="pill ${cls}">${esc(est.replace("_", " "))}</span>` : ""}<span class="chev">${ICO.chev}</span></button>`;
+    }).join("")}</div>` : `<div class="empty">Sin hilos.</div>`;
+  } else if (tab === "chats") {
+    const cs = p.chats ?? [];
+    cuerpo = cs.length ? `<div class="list" style="margin-top:12px">${cs.map((c) => `<button class="row" data-ir="s=${esc(c.session_id)}"><i class="dot ${esc(c.alive ? c.state : "cerrada")}"></i>
+      <span class="main"><b><span>${esc(c.tema && c.tema !== "(sin resumir)" ? c.tema : c.title ?? c.session_id.slice(0, 8))}</span><time>${esc(ago(c.last_activity))}</time></b>
+      <span class="sub">${c.hilo ? `hilo ${esc(c.hilo)}` : "principal"}${c.alive ? ` · ${esc(LABEL[c.state] ?? c.state)}` : ""}</span></span><span class="chev">${ICO.chev}</span></button>`).join("")}</div>`
+      : `<div class="empty">Sin chats en este proyecto.</div>`;
+  } else {
+    const r = await getJ(`/api/flujos/texto?project=${encodeURIComponent(slug)}&file=`).catch(() => ({ ok: false }));
+    if (ruta.v !== "proyecto" || ruta.slug !== slug || ruta.t !== "ficha") return;
+    cuerpo = `<div class="prose">${r.ok ? md(r.text) : "<p>No se pudo leer la ficha.</p>"}</div>`;
+  }
+  const html = `<div class="p-hero">${p.estado ? `<div class="estado" data-toggle-open>${esc(plano(p.estado))}</div>` : ""}
+      <div class="acts">${cli ? `<button class="btn pri grow" data-retomar>${ICO.play} Retomar proyecto</button>` : ""}</div></div>
+    <div class="seg">${tabs.map(([k, l]) => `<button data-ptab="${k}" class="${k === tab ? "on" : ""}">${l}${k === "hilos" ? ` · ${(p.hilos ?? []).length}` : k === "chats" ? ` · ${(p.chats ?? []).length}` : ""}</button>`).join("")}</div>
+    ${cuerpo}`;
+  pintar(html, JSON.stringify(["PR", slug, tab, p.ficha_mtime, p.proximos, (p.hilos ?? []).map((h) => [h.file, h.mtime, h.overview?.estado]), (p.chats ?? []).map((c) => [c.session_id, c.state, c.alive])]));
 }
 
-async function vistaTexto(slug, f) {
-  const p = (flujos?.projects ?? []).find((x) => x.slug === slug);
-  const h = f && f !== "ficha" ? (p?.hilos ?? []).find((x) => x.file === f) : null;
-  marco({ titulo: h ? h.name : "Ficha", atrasVisible: true });
-  const fsig = JSON.stringify(["T", slug, f, h?.mtime ?? p?.ficha_mtime]);
-  if (fsig === firma) return;
-  const r = await getJ(`/api/flujos/texto?project=${encodeURIComponent(slug)}&file=${encodeURIComponent(h ? h.file : "")}`).catch(() => ({ ok: false }));
-  if (ruta.v !== "texto" || ruta.slug !== slug || ruta.f !== f) return;
-  const acciones = CFG.sesiones_cli && h && p ? `<div class="m-actions" style="margin-top:12px"><button class="m-btn primary" data-nueva="hilo" data-hilo="${esc(h.file)}">▶ Seguir este hilo</button></div>` : "";
-  pintar(`${acciones}<div class="m-prose" style="margin-top:12px">${r.ok ? md(r.text) : `<p>No se pudo leer (${esc(r.reason ?? "error")}).</p>`}</div><div class="m-pad"></div>`, fsig);
+async function vistaHilo(slug, file) {
+  const p = proyecto(slug), h = (p?.hilos ?? []).find((x) => x.file === file);
+  marco({ t: h?.name ?? file, sub: p ? (p.title || p.slug) : "", atras: true });
+  const firma = JSON.stringify(["H", slug, file, h?.mtime]);
+  if (firma === S.firma) return;
+  const r = await getJ(`/api/flujos/texto?project=${encodeURIComponent(slug)}&file=${encodeURIComponent(file)}`).catch(() => ({ ok: false }));
+  if (ruta.v !== "hilo" || ruta.f !== file) return;
+  pintar(`${CFG.sesiones_cli && p && h ? `<div class="p-hero"><div class="acts"><button class="btn pri grow" data-seguir="${esc(file)}">${ICO.play} Seguir este hilo</button></div></div>` : ""}
+    <div class="prose">${r.ok ? md(r.text) : "<p>No se pudo leer el hilo.</p>"}</div>`, firma);
 }
 
-/** Abre «Nueva sesión» con el prompt y la carpeta ya puestos. */
+/** La carpeta donde suele trabajar el proyecto: la del chat más reciente que la tenga. */
+function cwdDe(p) {
+  for (const c of p?.chats ?? []) { const s = sesionDe(c.session_id); if (s?.cwd) return s.cwd; }
+  return null;
+}
 function nuevaCon(prompt, cwd) {
   try { sessionStorage.setItem("m-nueva", JSON.stringify({ prompt, cwd })); } catch {}
   ir("nueva");
 }
-function cwdDeProyecto(p) {
-  for (const c of p?.chats ?? []) { const s = sesiones.find((x) => x.session_id === c.session_id); if (s?.cwd) return s.cwd; }
-  return null;
-}
 
-// ---------- Buscar ----------
-function vistaBuscar() {
-  marco({ titulo: "Buscar", atrasVisible: false });
-  const b = busqueda;
-  const res = b.cargando ? `<div class="m-empty">Buscando…</div>` : !b.res ? `<div class="m-empty">Busca una palabra en todas las conversaciones.</div>`
-    : !b.res.length ? `<div class="m-empty">Sin resultados.</div>`
-      : b.res.map((r) => `<button class="m-card" data-s="${esc(r.session_id)}"><div class="t"><span>${esc(r.title ?? r.session_id.slice(0, 8))}</span></div>
-        <div class="meta">${esc((r.repos ?? [])[0] ?? "")}${(r.repos ?? []).length ? " · " : ""}${esc(ago(r.last_activity))} · ${r.total} coincidencia${r.total === 1 ? "" : "s"}</div>
-        ${(r.hits ?? []).slice(0, 2).map((h) => `<div class="m-hit">${h.role === "user" ? "Tú: " : ""}${marcar(h.snippet, b.q)}</div>`).join("")}</button>`).join("");
-  pintar(`<form class="m-search" id="buscar"><input name="q" type="search" placeholder="Buscar en conversaciones" value="${esc(b.q)}" enterkeyhint="search">
-    <select name="dias">${[["1", "1 d"], ["7", "7 d"], ["30", "30 d"]].map(([v, l]) => `<option value="${v}" ${v === b.dias ? "selected" : ""}>${l}</option>`).join("")}</select></form>
-    ${res}<div class="m-pad"></div>`, JSON.stringify(["B", b.q, b.dias, b.cargando, b.res?.length, b.res?.[0]?.session_id]));
-  if (!b.res && !b.cargando) $("#buscar input")?.focus();
-}
-function marcar(snip, q) {
-  const t = esc(snip);
-  const terms = String(q).trim().split(/\s+/).filter((x) => x.length > 1).map((x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return terms.length ? t.replace(new RegExp(`(${terms.join("|")})`, "gi"), "<mark>$1</mark>") : t;
-}
-async function buscar(q, dias) {
-  busqueda = { q, dias, res: null, cargando: true }; firma = ""; vistaBuscar();
-  const r = await getJ(`/api/buscar?q=${encodeURIComponent(q)}&dias=${dias}`).catch(() => ({ results: [] }));
-  // Incógnito no aparece en ninguna vista del celular (tampoco en la búsqueda).
-  const ocultas = new Set(todasLasSesiones.filter((s) => s.incognito).map((s) => s.session_id));
-  const res = (r.results ?? []).filter((x) => !ocultas.has(x.session_id) && !/^\[inc[oó]gnito\]/i.test(String(x.title ?? "")));
-  busqueda = { q, dias, res, cargando: false }; firma = ""; if (ruta.v === "buscar") vistaBuscar();
-}
-
-// ---------- Más: nueva sesión, VS Code ----------
-function vistaMas() {
-  marco({ titulo: "Más", atrasVisible: false });
-  pintar(`<div class="m-box" style="margin-top:12px">
-      ${CFG.sesiones_cli ? `<button class="m-row" data-ir="nueva"><span class="grow"><b>＋ Nueva sesión</b><span>Un chat nuevo que corre en el PC con el CLI de Claude</span></span><span class="chev">›</span></button>` : ""}
-      <button class="m-row" data-ir="vscode"><span class="grow"><b>VS Code</b><span>Estado, traer al frente o reiniciar</span></span><span class="chev">›</span></button>
-      <a class="m-row" href="/?completo=1" style="color:inherit;text-decoration:none"><span class="grow"><b>Versión completa</b><span>El panel de escritorio</span></span><span class="chev">›</span></a>
-    </div>`, "M");
-}
-
+// ---------- Nueva sesión ----------
+const nombreCorto = (p) => String(p.nombre).split(" (")[0];
 function vistaNueva() {
-  marco({ titulo: "Nueva sesión", atrasVisible: true });
-  if (firma === "N") return;
-  if (!CFG.sesiones_cli) { pintar(`<div class="m-empty">Las sesiones con el CLI están desactivadas en el PC (config.cliSessions).</div>`, "N"); return; }
+  marco({ t: "Nueva sesión", sub: "Corre en el PC con el CLI de Claude", atras: true, buscar: false });
+  if (S.firma === "N") return;
+  if (!CFG.sesiones_cli) { pintar(`<div class="empty">Las sesiones con el CLI están desactivadas en el PC (config.cliSessions).</div>`, "N"); return; }
   let pre = {};
   try { pre = JSON.parse(sessionStorage.getItem("m-nueva") || "{}"); sessionStorage.removeItem("m-nueva"); } catch {}
-  const dirs = [...new Set([pre.cwd, store.get("panel-cli:cwd"), ...sesiones.map((s) => s.cwd), ...(CFG.roots ?? [])].filter(Boolean))];
+  const dirs = [...new Set([pre.cwd, store.get("panel-cli:cwd"), ...S.sesiones.map((s) => s.cwd), ...(CFG.roots ?? [])].filter(Boolean))];
   const cwd = pre.cwd || store.get("panel-cli:cwd") || dirs[0] || "";
-  const sug = pre.prompt ? sugerirPerfil(pre.prompt).id : "general";
-  pintar(`<form class="m-form" id="nueva" autocomplete="off">
-      <label>Carpeta <input name="cwd" list="m-dirs" required value="${esc(cwd)}"><datalist id="m-dirs">${dirs.map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
-        <small>Ruta del repo o carpeta en el PC.</small></label>
-      <label>Mensaje <textarea name="prompt" required placeholder="Qué quieres que haga…">${esc(pre.prompt ?? "")}</textarea></label>
-      <label>Tipo de tarea <select name="perfil">${PERFILES.map((p) => `<option value="${p.id}" ${p.id === sug ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select>
-        <small data-porque>${esc(perfil(sug).porque ?? "")}</small></label>
-      <div class="dos">
-        <label>Modelo <select name="model">${["sonnet", "opusplan", "opus", "haiku", "fable"].map((m) => `<option ${m === perfil(sug).model ? "selected" : ""}>${m}</option>`).join("")}</select></label>
-        <label>Esfuerzo <select name="effort">${["low", "medium", "high", "xhigh"].map((m) => `<option ${m === perfil(sug).effort ? "selected" : ""}>${m}</option>`).join("")}</select></label>
-      </div>
-      <label>Permisos <select name="modo"><option value="default">Pedir permisos (los apruebas aquí)</option><option value="acceptEdits">Aceptar ediciones</option><option value="plan">Solo planificar</option></select></label>
-      <button class="m-btn primary" type="submit">Lanzar</button>
-      <small>Corre en el PC con el CLI de Claude, no en VS Code: la ves y la respondes desde aquí.</small>
-    </form><div class="m-pad"></div>`, "N");
+  const sug = perfil(pre.prompt ? sugerirPerfil(pre.prompt).id : "general");
+  pintar(`<form class="form" id="f-nueva" autocomplete="off">
+    <label class="field"><span>Qué quieres que haga</span><textarea name="prompt" required placeholder="Ej.: revisa por qué falla el job de alertas en dev…">${esc(pre.prompt ?? "")}</textarea></label>
+    <label class="field"><span>Carpeta en el PC</span><input name="cwd" list="m-dirs" required value="${esc(cwd)}" class="mono"><datalist id="m-dirs">${dirs.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
+    <div class="field"><span>Tipo de tarea</span><div class="perfiles">${PERFILES.map((p) => `<button type="button" data-perfil="${p.id}" class="${p.id === sug.id ? "on" : ""}">${esc(nombreCorto(p))}<small>${esc(p.model)} · ${esc(p.effort)}</small></button>`).join("")}</div>
+      <small data-porque>${esc(sug.porque ?? "")}</small></div>
+    <details class="adv"><summary>Ajustes avanzados</summary><div>
+      <div class="duo"><label class="field"><span>Modelo</span><select name="model">${["sonnet", "opusplan", "opus", "haiku", "fable"].map((m) => `<option ${m === sug.model ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+        <label class="field"><span>Esfuerzo</span><select name="effort">${["low", "medium", "high", "xhigh"].map((m) => `<option ${m === sug.effort ? "selected" : ""}>${m}</option>`).join("")}</select></label></div>
+      <label class="field"><span>Permisos</span><select name="modo"><option value="default">Pedir permisos (los apruebas desde el celular)</option><option value="acceptEdits">Aceptar ediciones solo</option><option value="plan">Solo planificar</option></select></label>
+    </div></details>
+    <button class="btn pri" type="submit" style="min-height:50px">${ICO.play} Lanzar</button>
+  </form>`, "N");
 }
-
+function elegirPerfil(id) {
+  const f = $("#f-nueva"), p = perfil(id);
+  for (const b of f.querySelectorAll("[data-perfil]")) b.classList.toggle("on", b.dataset.perfil === p.id);
+  f.model.value = p.model; f.effort.value = p.effort; $("[data-porque]", f).textContent = p.porque ?? "";
+}
 async function lanzar(form) {
-  const f = new FormData(form);
-  const btn = form.querySelector("[type=submit]"); btn.disabled = true;
-  toast("Lanzando…", 20000);
+  const f = new FormData(form), btn = $("[type=submit]", form);
+  btn.disabled = true; toast("Lanzando en el PC…", 20000);
   const r = await post("/api/sesiones/nueva", { cwd: f.get("cwd"), prompt: f.get("prompt"), model: f.get("model"), effort: f.get("effort"), modo: f.get("modo") });
   btn.disabled = false;
   if (!r.ok) { toast(`No se pudo lanzar: ${razon(r)}`, 6000); return; }
   store.set("panel-cli:cwd", String(f.get("cwd")));
-  toast("Sesión lanzada", 2000);
-  history.replaceState({ dentro: false }, "", "#s=" + r.session_id);
-  ruta = leerRuta(); firma = ""; refrescar(true);
+  toast("Sesión lanzada", 1800);
+  ir(`s=${r.session_id}`, { reemplazar: true });
 }
 
-async function vistaVscode(forzar) {
-  marco({ titulo: "VS Code", atrasVisible: true });
-  if (firma.startsWith("V") && !forzar) return;
-  pintar(`<div class="m-empty">Consultando el PC…</div>`, "V0");
-  const st = await getJ("/api/vscode").catch(() => ({ ok: false, texto: "sin conexión con el PC" }));
-  if (ruta.v !== "vscode") return;
-  const trab = st.sesiones?.trabajando ?? [];
-  pintar(`<div class="m-box" style="margin-top:12px"><b>${esc(st.texto ?? (st.ok ? "OK" : "No se pudo consultar"))}</b>
-      ${st.sugerencia ? `<div class="m-note" style="margin:6px 0 0">${esc(st.sugerencia)}</div>` : ""}
-      <div class="m-note" style="margin:6px 0 0">${st.procesos ?? 0} procesos · ${(st.ventanas ?? []).length} ventana(s) · ${st.sesiones?.vivas ?? 0} sesión(es) abiertas</div></div>
-    <div class="m-actions">
-      <button class="m-btn" data-vs="mostrar">Traer al frente</button>
-      <button class="m-btn danger" data-vs="reiniciar">Reiniciar VS Code</button>
-    </div>
-    ${trab.length ? `<div class="m-sec">Se cortarían al reiniciar</div><div class="m-box">${trab.map((t) => `<div>• ${esc(t.title ?? t.id.slice(0, 8))}</div>`).join("")}</div>` : ""}
-    <p class="m-note">Reiniciar cierra todos los Code.exe y lo vuelve a abrir. Las conversaciones se conservan; un turno que esté trabajando se corta.</p>`, "V1");
+// ---------- Buscar ----------
+function marcar(t, q) {
+  const terms = String(q).trim().split(/\s+/).filter((x) => x.length > 1).map((x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const e = esc(t);
+  return terms.length ? e.replace(new RegExp(`(${terms.join("|")})`, "gi"), "<mark>$1</mark>") : e;
+}
+function vistaBuscar() {
+  marco({ t: "Buscar", sub: "En todas las conversaciones", atras: true, buscar: false });
+  const b = S.busq;
+  const res = b.cargando ? `<div class="skel"></div><div class="skel"></div>` : !b.res ? `<div class="empty">Escribe al menos dos letras.</div>`
+    : !b.res.length ? `<div class="empty">Sin resultados en ${b.dias} día${b.dias === "1" ? "" : "s"}.</div>`
+      : `<div class="list" style="margin-top:12px">${b.res.map((r) => `<button class="row" data-ir="s=${esc(r.session_id)}"><span class="main">
+        <b><span>${esc(r.title ?? r.session_id.slice(0, 8))}</span><time>${esc(ago(r.last_activity))}</time></b>
+        <span class="sub">${esc((r.repos ?? [])[0] ?? "")}${(r.repos ?? []).length ? " · " : ""}${r.total} coincidencia${r.total === 1 ? "" : "s"}</span>
+        ${(r.hits ?? []).slice(0, 2).map((h) => `<div class="hit">${h.role === "user" ? "<b>Tú:</b> " : ""}${marcar(h.snippet, b.q)}</div>`).join("")}</span></button>`).join("")}</div>`;
+  if (!$("#view #f-buscar")) {
+    S.firma = "";
+    $("#view").innerHTML = `<form class="filter" id="f-buscar">${ICO.search}<input type="search" name="q" placeholder="Palabra o frase" value="${esc(b.q)}" enterkeyhint="search"></form>
+      <div class="seg">${[["1", "Hoy"], ["7", "7 días"], ["30", "30 días"]].map(([v, l]) => `<button data-dias="${v}" class="${v === b.dias ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div id="b-res"></div>`;
+    if (!b.q) setTimeout(() => $("#f-buscar input")?.focus(), 50);
+  }
+  for (const x of document.querySelectorAll("[data-dias]")) x.classList.toggle("on", x.dataset.dias === b.dias);
+  const inp = $("#f-buscar input");
+  if (inp && document.activeElement !== inp && inp.value !== b.q) inp.value = b.q;
+  const firma = JSON.stringify(["B", b.q, b.dias, b.cargando, (b.res ?? []).map((r) => r.session_id)]);
+  if (firma === S.firma) return;
+  S.firma = firma; $("#b-res").innerHTML = res;
+}
+async function buscar(q, dias = S.busq.dias) {
+  q = String(q ?? "").trim();
+  if (q.length < 2) return;
+  S.busq = { q, dias, res: null, cargando: true }; vistaBuscar();
+  const r = await getJ(`/api/buscar?q=${encodeURIComponent(q)}&dias=${dias}`).catch(() => ({ results: [] }));
+  const ocultas = new Set(S.todas.filter((s) => s.incognito).map((s) => s.session_id));
+  S.busq = { q, dias, res: (r.results ?? []).filter((x) => !ocultas.has(x.session_id) && !/^\[inc[oó]gnito\]/i.test(String(x.title ?? ""))), cargando: false };
+  if (ruta.v === "buscar") vistaBuscar();
 }
 
+// ---------- hojas inferiores ----------
+function abrirHoja(html) {
+  $("#sheet").innerHTML = `<div class="grip"></div>${html}`;
+  $("#sheet").hidden = false; $("#sheet-bg").hidden = false;
+}
+function cerrarHoja() { $("#sheet").hidden = true; $("#sheet-bg").hidden = true; }
+
+async function hojaMenu() {
+  abrirHoja(`<h3>Más</h3><div class="status" id="vs-estado"><b>${ICO.monitor} VS Code</b><div class="note" style="margin:6px 0 0">Consultando el PC…</div></div>
+    <button class="item" data-vs="mostrar">${ICO.monitor}<span>Traer VS Code al frente<small>Si quedó minimizado u oculto en el PC</small></span></button>
+    <button class="item danger" data-vs="reiniciar">${ICO.restart}<span>Reiniciar VS Code<small>Cierra todos los Code.exe y lo abre de nuevo</small></span></button>
+    <button class="item" data-recargar>${ICO.refresh}<span>Actualizar</span></button>
+    <a class="item" href="/?completo=1">${ICO.desktop}<span>Versión completa<small>El panel de escritorio</small></span></a>`);
+  const st = await getJ("/api/vscode").catch(() => null);
+  const box = $("#vs-estado");
+  if (!box) return;
+  const trab = st?.sesiones?.trabajando ?? [];
+  box.innerHTML = st ? `<b><i class="dot ${st.diagnostico === "ok" ? "esperando" : "necesita_input"}" style="${st.diagnostico === "ok" ? "background:var(--green)" : ""}"></i>${esc(st.texto ?? "VS Code")}</b>
+    <div class="note" style="margin:6px 0 0">${st.procesos ?? 0} procesos · ${(st.ventanas ?? []).length} ventana(s) · ${st.sesiones?.vivas ?? 0} sesión(es) abiertas${trab.length ? ` · <b>${trab.length} trabajando</b>` : ""}</div>
+    ${st.sugerencia ? `<div class="note" style="margin:6px 0 0">${esc(st.sugerencia)}</div>` : ""}`
+    : `<b>${ICO.monitor} VS Code</b><div class="note" style="margin:6px 0 0">No se pudo consultar.</div>`;
+  box.dataset.trab = JSON.stringify(trab.map((t) => t.title ?? t.id.slice(0, 8)));
+}
 async function accionVs(cual) {
   if (cual === "reiniciar") {
-    const st = await getJ("/api/vscode").catch(() => ({}));
-    const n = st.sesiones?.trabajando?.length ?? 0;
-    if (!confirm(n ? `Hay ${n} sesión(es) trabajando: se cortará su turno. ¿Reiniciar VS Code?` : "¿Reiniciar VS Code en el PC?")) return;
-    toast("Reiniciando VS Code…", 45000);
-    const r = await post("/api/vscode/reiniciar", { confirmar: true, force: n > 0 });
+    let trab = []; try { trab = JSON.parse($("#vs-estado")?.dataset.trab ?? "[]"); } catch {}
+    const aviso = trab.length ? `Se cortará el turno de:\n• ${trab.join("\n• ")}\n\nLas conversaciones se conservan. ¿Reiniciar VS Code?` : "¿Reiniciar VS Code en el PC? Las conversaciones se conservan.";
+    if (!confirm(aviso)) return;
+    cerrarHoja(); toast("Reiniciando VS Code…", 45000);
+    const r = await post("/api/vscode/reiniciar", { confirmar: true, force: trab.length > 0 });
     toast(r.ok ? (r.texto ?? "VS Code reiniciado") : `No se pudo: ${r.texto ?? razon(r)}`, 6000);
   } else {
-    toast("Trayendo VS Code al frente…", 15000);
+    cerrarHoja(); toast("Trayendo VS Code al frente…", 15000);
     const r = await post("/api/vscode/mostrar", {});
     toast(r.ok ? (r.texto ?? "Listo") : `No se pudo: ${r.texto ?? razon(r)}`, 5000);
   }
-  firma = ""; vistaVscode(true);
+}
+function hojaChat() {
+  const s = sesionDe(ruta.id);
+  if (!s) return;
+  const archivos = (s.assets ?? []).filter((a) => a.exists).slice(0, 20);
+  abrirHoja(`<h3>${esc(titulo(s))}</h3>
+    <dl class="kv"><dt>Estado</dt><dd>${esc(LABEL[s.state] ?? s.state)}${s.motor === "panel" ? " · CLI del panel" : s.entrypoint === "claude-vscode" ? " · VS Code" : ""}</dd>
+      ${repoDe(s) ? `<dt>Repo</dt><dd>${esc(repoDe(s))}${s.git_branch ? ` · <span class="mono">${esc(s.git_branch)}</span>` : ""}</dd>` : ""}
+      ${s.model ? `<dt>Modelo</dt><dd>${esc(String(s.model).replace(/^claude-/, ""))}</dd>` : ""}
+      ${s.context_pct != null ? `<dt>Contexto</dt><dd>${esc(s.context_pct)} % usado</dd>` : ""}
+      <dt>Actividad</dt><dd>hace ${esc(ago(s.last_activity))}</dd>
+      ${(s.prs ?? []).length ? `<dt>PR</dt><dd>${s.prs.map((p) => esc(p.title ?? p.id ?? p.url ?? "")).join(", ")}</dd>` : ""}</dl>
+    ${archivos.length ? `<h3 style="margin-top:18px">Archivos (${archivos.length})</h3>${archivos.map((a) => {
+      const nombre = a.name ?? String(a.path).split(/[\\/]/).pop();
+      const sub = `${esc(a.op ?? "")} · ${esc(ago(a.mtime ?? a.at))}${a.servable ? "" : " · solo en el PC"}`;
+      return a.servable ? `<a class="file" href="${esc(viewUrl(a.path))}" target="_blank" rel="noopener"><span class="ext">${esc(a.ext ?? "")}</span><span class="main">${esc(nombre)}<span>${sub}</span></span>${ICO.chev}</a>`
+        : `<div class="file"><span class="ext">${esc(a.ext ?? "")}</span><span class="main">${esc(nombre)}<span>${sub}</span></span></div>`;
+    }).join("")}` : `<p class="note">Esta sesión no generó archivos.</p>`}`);
 }
 
 // ---------- ciclo ----------
 async function refrescar(forzar = false) {
-  clearTimeout(timer);
+  clearTimeout(S.timer);
   try {
-    if (ruta.v !== "buscar" || !sesiones.length) await cargarSesiones();
-    if (["proyectos", "proyecto", "texto"].includes(ruta.v) && (!flujos || forzar || ruta.v !== "texto")) await cargarFlujos();
+    await cargarSesiones();
+    insignia();
+    if (["proyectos", "proyecto", "hilo"].includes(ruta.v) && (!S.flujos || forzar || ruta.v === "proyectos")) await cargarFlujos();
     switch (ruta.v) {
-      case "sesion": await vistaSesion(ruta.id, forzar); break;
+      case "chat": await vistaChat(ruta.id, forzar); break;
+      case "chats": vistaChats(); break;
       case "proyectos": vistaProyectos(); break;
-      case "proyecto": vistaProyecto(ruta.slug); break;
-      case "texto": await vistaTexto(ruta.slug, ruta.f); break;
-      case "buscar": vistaBuscar(); break;
-      case "mas": vistaMas(); break;
+      case "proyecto": await vistaProyecto(ruta.slug, ruta.t); break;
+      case "hilo": await vistaHilo(ruta.slug, ruta.f); break;
       case "nueva": vistaNueva(); break;
-      case "vscode": await vistaVscode(forzar); break;
-      default: vistaSesiones();
+      case "buscar": vistaBuscar(); if (ruta.q && !S.busq.res && !S.busq.cargando && S.busq.q !== ruta.q) buscar(ruta.q); break;
+      default: vistaInicio();
     }
-  } catch { if (forzar) toast("Sin conexión con el PC"); }
-  const s = ruta.v === "sesion" ? sesiones.find((x) => x.session_id === ruta.id) : null;
-  const pausa = ["buscar", "nueva", "vscode", "mas", "texto"].includes(ruta.v);
-  if (!pausa) timer = setTimeout(refrescar, document.hidden ? 30000 : s?.state === "trabajando" ? 3000 : ruta.v.startsWith("proyecto") ? 15000 : 6000);
+  } catch { if (!$("#view").innerHTML.trim()) $("#view").innerHTML = `<div class="empty">No se pudo conectar con el PC.</div>`; }
+  const s = ruta.v === "chat" ? sesionDe(ruta.id) : null;
+  const ms = document.hidden ? 30000 : ruta.v === "chat" ? (s?.state === "trabajando" ? 2500 : 5000) : ["inicio", "chats"].includes(ruta.v) ? 5000 : ["proyectos", "proyecto"].includes(ruta.v) ? 20000 : 0;
+  if (ms) S.timer = setTimeout(refrescar, ms);
 }
 
-$("#main").addEventListener("click", (e) => {
+// ---------- eventos ----------
+document.addEventListener("click", (e) => {
   const t = (sel) => e.target.closest(sel);
   let x;
-  if ((x = t("[data-keys]"))) { responder({ keys: [x.dataset.keys] }); return; }
-  if ((x = t("[data-opt]"))) { responder({ options: [x.dataset.opt] }); return; }
+  if (t("#sheet-bg")) { cerrarHoja(); return; }
+  if ((x = t("[data-keys]"))) { responder(x.dataset.sid, { keys: [x.dataset.keys] }); return; }
+  if ((x = t("[data-opt]"))) { responder(x.dataset.sid, { options: [x.dataset.opt] }); return; }
+  if ((x = t("[data-rapida]"))) {
+    const sid = x.dataset.sid;
+    x.disabled = true;
+    enviarTexto(sid, x.dataset.rapida).then((ok) => { x.disabled = false; if (ok) { S.firma = ""; refrescar(true); } });
+    return;
+  }
+  if ((x = t("[data-vs]"))) { accionVs(x.dataset.vs); return; }
+  if (t("[data-recargar]")) { cerrarHoja(); location.reload(); return; }
+  if ((x = t("#sheet a.item, #sheet a.file"))) { cerrarHoja(); return; }
+  if ((x = t("[data-expand]"))) { x.classList.toggle("open"); return; }
+  if ((x = t("[data-toggle-open]"))) { x.classList.toggle("open"); return; }
+  if ((x = t("[data-tools]"))) { const k = x.dataset.tools; if (S.abiertas.has(k)) S.abiertas.delete(k); else S.abiertas.add(k); S.firma = ""; vistaChat(ruta.id); return; }
+  if (t("[data-mas]")) { S.turnos[ruta.id] = (S.turnos[ruta.id] ?? 10) + 15; S.firma = ""; vistaChat(ruta.id); return; }
+  if ((x = t("[data-ver]"))) { S.verTodas = x.dataset.ver === "1"; vistaChats(); return; }
+  if (t("[data-buscar-todo]")) { S.busq = { q: "", dias: "7", res: null, cargando: false }; ir(`buscar&q=${encodeURIComponent(S.filtro.trim())}`); return; }
+  if ((x = t("[data-dias]"))) { S.busq.dias = x.dataset.dias; if (S.busq.q) buscar(S.busq.q, x.dataset.dias); else vistaBuscar(); return; }
+  if ((x = t("[data-ptab]"))) { ir(`p=${encodeURIComponent(ruta.slug)}&t=${x.dataset.ptab}`, { reemplazar: true }); return; }
+  if ((x = t("[data-perfil]"))) { elegirPerfil(x.dataset.perfil); return; }
+  if (t("[data-retomar]")) { const p = proyecto(ruta.slug); nuevaCon(prompts.retomar(p), cwdDe(p)); return; }
+  if ((x = t("[data-seguir]"))) { const p = proyecto(ruta.slug), h = p.hilos.find((y) => y.file === x.dataset.seguir); nuevaCon(prompts.hilo(p, h), cwdDe(p)); return; }
   if ((x = t("[data-paso]"))) {
-    const p = proyectosVisibles().find((y) => y.slug === ruta.slug) ?? flujos.projects.find((y) => y.slug === ruta.slug);
-    const paso = plano(p.proximos[Number(x.dataset.paso)]);
-    nuevaCon(prompts.nuevo(p, slugHilo(paso.split(/[.:(]/)[0]) || "paso", paso), cwdDeProyecto(p)); return;
+    const p = proyecto(ruta.slug), paso = plano(p.proximos[Number(x.dataset.paso)]);
+    nuevaCon(prompts.nuevo(p, slugHilo(paso.split(/[.:(]/)[0]) || "paso", paso), cwdDe(p)); return;
   }
-  if ((x = t("[data-nueva]"))) {
-    const p = flujos.projects.find((y) => y.slug === ruta.slug);
-    const h = x.dataset.hilo ? p.hilos.find((y) => y.file === x.dataset.hilo) : null;
-    nuevaCon(h ? prompts.hilo(p, h) : prompts.retomar(p), cwdDeProyecto(p)); return;
-  }
-  if ((x = t("[data-texto]"))) { ir(`p=${encodeURIComponent(ruta.slug)}&f=${encodeURIComponent(x.dataset.texto || "ficha")}`); return; }
-  if ((x = t("[data-s]"))) { ir(`s=${x.dataset.s}`); return; }
-  if ((x = t("[data-p]"))) { ir(`p=${encodeURIComponent(x.dataset.p)}`); return; }
   if ((x = t("[data-ir]"))) { ir(x.dataset.ir); return; }
-  if ((x = t("[data-vs]"))) accionVs(x.dataset.vs);
-});
-$("#main").addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (e.target.id === "buscar") { const q = e.target.q.value.trim(); if (q.length >= 2) buscar(q, e.target.dias.value); e.target.q.blur(); }
-  if (e.target.id === "nueva") lanzar(e.target);
-});
-$("#main").addEventListener("change", (e) => {
-  const f = e.target.form;
-  if (f?.id === "buscar" && e.target.name === "dias" && busqueda.q) buscar(busqueda.q, e.target.value);
-  if (f?.id === "nueva" && e.target.name === "perfil") {
-    const p = perfil(e.target.value); f.model.value = p.model; f.effort.value = p.effort;
-    f.querySelector("[data-porque]").textContent = p.porque ?? "";
+  if ((x = t("#tabs [data-tab]"))) {
+    const tab = x.dataset.tab;
+    if (TAB[ruta.v] === tab && ruta.v === tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    history.replaceState({}, "", tab === "inicio" ? location.pathname : `#${tab}`);
+    ruta = leerRuta(); S.firma = ""; window.scrollTo(0, 0); refrescar(true);
   }
 });
-$("#tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { history.replaceState({}, "", b.dataset.tab === "sesiones" ? location.pathname : `#${b.dataset.tab}`); ruta = leerRuta(); firma = ""; window.scrollTo(0, 0); refrescar(true); } });
-$("#fab").addEventListener("click", () => ir("nueva"));
+document.addEventListener("submit", (e) => {
+  if (e.target.id === "composer") { enviarComposer(e); return; }
+  e.preventDefault();
+  if (e.target.id === "f-nueva") lanzar(e.target);
+  if (e.target.id === "f-buscar") { const q = e.target.q.value; buscar(q); e.target.q.blur(); history.replaceState(history.state, "", `#buscar&q=${encodeURIComponent(q.trim())}`); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "filtro") { S.filtro = e.target.value; vistaChats(); }
+  if (e.target.id === "text") { alto(); guardarBorrador(); }
+});
+$("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); enviarComposer(); } });
 $("#back").addEventListener("click", atras);
-$("#refresh").addEventListener("click", () => { firma = ""; if (ruta.v === "buscar" && busqueda.q) buscar(busqueda.q, busqueda.dias); else refrescar(true); });
-$("#composer").addEventListener("submit", enviar);
-$("#text").addEventListener("input", autoAlto);
+$("#act-search").addEventListener("click", () => ir("buscar"));
+$("#act-menu").addEventListener("click", () => (ruta.v === "chat" ? hojaChat() : hojaMenu()));
+$("#fab").addEventListener("click", () => ir("nueva"));
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !["nueva", "buscar"].includes(ruta.v)) refrescar(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) cerrarHoja(); });
 
-refrescar(true);
+// Borrador por chat: se guarda al escribir (evento input) y se repone al entrar a otro chat.
+let chatPrevio = "";
+const cambioDeChat = () => { const k = ruta.v === "chat" ? ruta.id : ""; if (k !== chatPrevio) { chatPrevio = k; cargarBorrador(); } };
+window.addEventListener("popstate", cambioDeChat);
+window.addEventListener("hashchange", cambioDeChat);
+refrescar(true).then(cambioDeChat);

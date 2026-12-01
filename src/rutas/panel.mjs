@@ -38,6 +38,17 @@ const attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").rep
 
 export function register(router, { token }) {
   const page = (c) => {
+    // Celular por el Wi-Fi (lan.mjs marca req.panelLan): va a la version para el celular, salvo que pida la completa
+    // (?completo=1 deja una cookie de sesion; ?completo=0 la borra). Desde el PC nunca se redirige.
+    if (c.req.panelLan) {
+      const q = c.query.get("completo");
+      const cookie = String(c.req.headers.cookie ?? "");
+      if (q === "1") c.res.setHeader("set-cookie", "panel_vista=completa; Path=/; SameSite=Strict");
+      else if (q === "0" || (!/(?:^|;\s*)panel_vista=completa/.test(cookie) && /Mobi|Android|iPhone|iPad/i.test(String(c.req.headers["user-agent"] ?? "")))) {
+        c.send(302, "text/plain", "", { location: "/m", ...(q === "0" ? { "set-cookie": "panel_vista=; Path=/; Max-Age=0" } : {}) });
+        return;
+      }
+    }
     const cfg = publicConfig();
     let html = fs.readFileSync(HTML, "utf8").replace("{{MONITOR_TOKEN}}", token.value).replace("{{PANEL_CONFIG}}", attr(JSON.stringify(cfg)));
     // Un perfil distinto del normal (p. ej. un sandbox) se marca en el titulo para no confundirlo.

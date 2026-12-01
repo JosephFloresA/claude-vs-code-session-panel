@@ -216,16 +216,22 @@ aprobar.
 2. Pulsa **Emparejar celular** y escanea el QR con la cámara. El código sirve una sola vez y vence en 5 minutos.
 3. Listo: ese celular queda emparejado 90 días. En la misma pestaña ves los dispositivos y puedes **revocar** uno.
 
-Desde el celular se abre una **versión para el celular** (`/m`), con cuatro pestañas abajo:
+Desde el celular el panel abre su **versión para el celular** (`/m`), hecha aparte del panel de escritorio y pensada
+para una mano. Abajo hay tres pestañas:
 
-- **Sesiones**: agrupadas (te esperan, trabajando, tu turno, en pausa). Al tocar una: lo que pide (Aprobar / Rechazar /
-  elegir opción), la conversación reciente, sus archivos generados (se abren en el celular) y una caja para responder.
-  El botón **＋** lanza una sesión nueva.
-- **Proyectos**: estado, próximos pasos (▶ iniciar uno como hilo nuevo), bloqueos, reservas, hilos (se leen enteros) y
-  chats. **Retomar proyecto** y **Seguir este hilo** abren «Nueva sesión» con el mensaje ya escrito.
-- **Buscar**: en todas las conversaciones de 1, 7 o 30 días.
-- **Más**: **Nueva sesión** (corre en el PC con el CLI de Claude; eliges carpeta, tipo de tarea, modelo y permisos),
-  **VS Code** (estado, traer al frente, reiniciar; avisa qué turnos se cortarían) y **Versión completa**.
+- **Inicio**: lo que **te necesita**, con la acción en la misma tarjeta: Aprobar o Rechazar un permiso (con el comando a
+  la vista y un aviso si es riesgoso), elegir la opción de una pregunta o responder rápido («Sí, dale», «Sigue»…) a una
+  sesión que terminó preguntándote algo. Debajo, lo que está **trabajando** y lo que espera **tu turno**. El número rojo
+  de la pestaña cuenta lo que te necesita.
+- **Chats**: todas las sesiones, con filtro. Al tocar una se ve como una app de mensajería: tus mensajes a la derecha,
+  las respuestas a la izquierda, los pasos de herramientas plegados, el permiso pendiente sobre la caja de respuesta y
+  respuestas rápidas. **⋯** muestra estado, repo, modelo, contexto y los archivos que generó (se abren en el celular).
+- **Proyectos**: estado, **▶ Retomar proyecto** y cuatro pestañas: Pasos (▶ arranca un próximo paso como hilo nuevo),
+  Hilos (se leen completos, con **▶ Seguir este hilo**), Chats y Ficha.
+
+Arriba, **🔎** busca en todas las conversaciones y **⋯** abre VS Code (estado, traer al frente, reiniciar: avisa qué
+turnos se cortarían), Actualizar y **Versión completa**. **＋** lanza una sesión nueva, que corre en el PC con el CLI de
+Claude: eliges qué hacer, la carpeta y el tipo de tarea (sugiere modelo y esfuerzo).
 
 Responder o aprobar una sesión de **VS Code** desde el celular funciona si VS Code puede traer esa pestaña al frente en el
 PC; si estaba mostrando otra y no lo logra, avisa «VS Code estaba mostrando otra pestaña» y no escribe nada. Las sesiones

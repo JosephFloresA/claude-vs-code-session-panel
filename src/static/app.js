@@ -1,6 +1,5 @@
 // Controlador del panel: datos, filtros y vistas guardadas, seleccion multiple, acciones, atajos y avisos.
 import "./token.js";   // primero: envoltorio de fetch que renueva el token si el panel se reinicio
-import "./movil.js";   // celular: lista o detalle, uno a la vez
 import { settings, save, onChange, allViews, applyTheme, projectColor, STATE_LABEL, STATES } from "./store.js";
 import { hasAtts, uploadAtts, clearAtts, withAtts } from "./adjuntos.js";
 import { clearDraft, setDraft } from "./borradores.js";

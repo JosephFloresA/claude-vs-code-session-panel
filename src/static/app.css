@@ -423,14 +423,7 @@ dialog pre { margin: 0; padding: 16px 20px; max-height: 70vh; overflow: auto; wh
   .bandeja { grid-template-columns: 1fr; }
   .bandeja .detail { display: none; }
   .kpis { display: none; }
-  /* Celular (movil.js): con un elemento elegido se ve su detalle en vez de la lista. */
-  body.movil-detalle .bandeja .list { display: none; }
-  body.movil-detalle .bandeja .detail { display: block; overflow-y: auto; }
-  body.movil-detalle .movil-volver { display: inline-flex; }
-  .drawer { width: 100vw; }
-  .pj-grid { padding: 10px 10px 4px; }
 }
-.movil-volver { display: none; position: fixed; left: 12px; bottom: 14px; z-index: 30; box-shadow: var(--shadow-lg); }
 
 /* ---------- Archivos generados ---------- */
 .vtype { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; flex: none; background: var(--hover); color: var(--muted); }

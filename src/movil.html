@@ -2,34 +2,47 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Claude">
 <meta name="monitor-token" content="{{MONITOR_TOKEN}}">
 <meta name="panel-config" content="{{PANEL_CONFIG}}">
-<title>Sesiones</title>
-<link rel="icon" href="data:,">
+<title>Claude · Sesiones</title>
+<link rel="icon" href="/static/m-icono.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/m.css">
 </head>
 <body>
-<header class="m-top">
-  <button class="m-back" id="back" hidden aria-label="Volver">‹</button>
-  <div class="m-title" id="title">Sesiones</div>
-  <button class="m-icon" id="refresh" aria-label="Actualizar">⟳</button>
-</header>
-<main id="main"><div class="m-empty">Cargando…</div></main>
-<button class="m-fab" id="fab" hidden aria-label="Nueva sesión">＋</button>
-<form class="m-composer" id="composer" hidden>
-  <textarea id="text" rows="1" placeholder="Escribe una respuesta…" enterkeyhint="send"></textarea>
-  <button type="submit" id="send">Enviar</button>
-</form>
-<nav class="m-tabbar" id="tabbar">
-  <button data-tab="sesiones"><b>💬</b>Sesiones</button>
-  <button data-tab="proyectos"><b>📁</b>Proyectos</button>
-  <button data-tab="buscar"><b>🔎</b>Buscar</button>
-  <button data-tab="mas"><b>⋯</b>Más</button>
-</nav>
-<div class="m-toast" id="toast" hidden></div>
+<div id="app">
+  <header class="bar" id="bar">
+    <button class="bar-btn" id="back" aria-label="Volver" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="bar-title"><b id="title">Inicio</b><span id="subtitle"></span></div>
+    <button class="bar-btn" id="act-search" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button class="bar-btn" id="act-menu" aria-label="Más"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+  </header>
+  <div class="offline" id="offline" hidden>Sin conexión con el PC · reintentando…</div>
+  <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
+  <button class="fab" id="fab" aria-label="Nueva sesión" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div class="dock" id="dock" hidden>
+    <div class="ask" id="ask" hidden></div>
+    <div class="chips" id="chips" hidden></div>
+    <form class="composer" id="composer">
+      <textarea id="text" rows="1" placeholder="Responder…" enterkeyhint="send" aria-label="Respuesta"></textarea>
+      <button type="submit" id="send" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>
+    </form>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Inicio</span><i class="badge" id="badge" hidden></i></button>
+    <button data-tab="chats"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Chats</span></button>
+    <button data-tab="proyectos"><svg viewBox="0 0 24 24"><path d="M4 7a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg><span>Proyectos</span></button>
+  </nav>
+</div>
+<div class="sheet-bg" id="sheet-bg" hidden></div>
+<section class="sheet" id="sheet" hidden aria-modal="true" role="dialog"></section>
+<div class="toast" id="toast" hidden></div>
 <script type="module" src="/static/m.js"></script>
 </body>
 </html>
