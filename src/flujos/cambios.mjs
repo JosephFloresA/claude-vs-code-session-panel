@@ -14,11 +14,14 @@
  *   restaurar(hash, archivo)                            vuelve una ficha, un hilo o proyecto.json a su version de un commit
  *   setEtiquetas(project, etiquetas)                    proyecto.json: reemplaza las etiquetas
  *   vincularHistoria(project, id, info) / desvincularHistoria(project, id)   proyecto.json: historias de usuario (AB#)
+ *   setHiloResuelto(project, hilo, resuelto)            proyecto.json: marca un hilo resuelto o lo reabre
+ *   setAjustes(project, { archivado, avisos, perfil })  proyecto.json: archivar, avisos y perfil por defecto
+ *   saveInstrucciones(project, markdown, mtime)         instrucciones.md: reglas fijas del proyecto
  * El ultimo argumento opcional { actor } cambia el autor registrado (por defecto "panel").
  */
 import fs from "node:fs";
 import path from "node:path";
-import { FLUJOS_DIR, LIMITS, META_FILE, SLUG, cells, mapaAsignadas, norm, read, readMeta } from "./modelo.mjs";
+import { AVISOS, FLUJOS_DIR, INSTRUCCIONES_FILE, LIMITS, META_FILE, SLUG, cells, mapaAsignadas, norm, read, readMeta } from "./modelo.mjs";
 import { contenidoEn, registrar } from "./historial.mjs";
 
 const HFILE = /^[\w.-]+\.md$/;
@@ -245,6 +248,11 @@ const metaPath = (project) => path.join(FLUJOS_DIR, project, META_FILE);
 function writeMeta(project, meta) {
   const p = metaPath(project);
   const out = { etiquetas: meta.etiquetas ?? [], historias: meta.historias ?? [], chats: meta.chats ?? [] };
+  // Campos opcionales: solo se escriben si tienen valor (proyecto.json queda igual que antes si no se usan).
+  if (meta.hilos && Object.keys(meta.hilos).length) out.hilos = meta.hilos;
+  if (meta.archivado) out.archivado = meta.archivado;
+  if (meta.avisos && meta.avisos !== "normal") out.avisos = meta.avisos;
+  if (meta.perfil) out.perfil = meta.perfil;
   fs.writeFileSync(p, `${JSON.stringify(out, null, 2)}\n`, "utf8");
   return p;
 }
@@ -383,7 +391,7 @@ export function writeArchivosEscriba(project, archivos, accion, detalle = "") {
 
 /** Restaura una ficha o un hilo a su contenido en un commit (queda como un cambio nuevo, no reescribe la historia). */
 export async function restaurar(hash, archivo, { actor = "panel" } = {}) {
-  const m = String(archivo ?? "").match(/^([\w.-]+)\/(ficha\.md|proyecto\.json|hilos\/[\w.-]+\.md)$/);
+  const m = String(archivo ?? "").match(/^([\w.-]+)\/(ficha\.md|proyecto\.json|instrucciones\.md|hilos\/[\w.-]+\.md)$/);
   if (!m || m[1].startsWith(".")) return { ok: false, reason: "ruta" };
   if (!fs.existsSync(fichaPath(m[1]))) return { ok: false, reason: "proyecto_no_existe" };
   const text = await contenidoEn(hash, archivo);
@@ -398,4 +406,63 @@ export async function restaurar(hash, archivo, { actor = "panel" } = {}) {
   registrar({ accion: "restaurar", actor, proyecto: m[1], hilo: isHilo ? path.basename(p, ".md") : null,
     detalle: `${archivo} desde ${String(hash).slice(0, 10)}`, rutas });
   return { ok: true, chars: text.length, archivo };
+}
+
+// ---------- estado de hilos, ajustes e instrucciones (Proyectos v2) ----------
+const ahoraIso = () => new Date().toISOString();
+
+/** Marca un hilo como resuelto (resuelto = true) o lo reabre (false). Ver flujos/estados.mjs. */
+export function setHiloResuelto(project, hilo, resuelto, { actor = "panel" } = {}) {
+  if (!SLUG.test(String(project ?? "")) || !SLUG.test(String(hilo ?? ""))) return { ok: false, reason: "parametros" };
+  if (!fs.existsSync(fichaPath(project))) return { ok: false, reason: "no_existe" };
+  const meta = readMeta(project);
+  const prev = meta.hilos[hilo] ?? {};
+  const hilos = { ...meta.hilos };
+  if (resuelto) hilos[hilo] = { resuelto: ahoraIso() };
+  else if (prev.resuelto || resuelto === false) hilos[hilo] = { reabierto: ahoraIso() };
+  const p = writeMeta(project, { ...meta, hilos });
+  registrar({ accion: resuelto ? "resolver_hilo" : "reabrir_hilo", actor, proyecto: project, hilo, detalle: hilo, rutas: [p] });
+  return { ok: true, hilo, resuelto: !!resuelto };
+}
+
+/** Ajustes del proyecto. Solo cambia las claves presentes: archivado (bool), avisos (AVISOS), perfil (id o null). */
+export function setAjustes(project, cambios = {}, { actor = "panel" } = {}) {
+  if (!SLUG.test(String(project ?? "")) || !cambios || typeof cambios !== "object") return { ok: false, reason: "parametros" };
+  if (!fs.existsSync(fichaPath(project))) return { ok: false, reason: "no_existe" };
+  const meta = readMeta(project);
+  const next = { ...meta };
+  const det = [];
+  if ("archivado" in cambios) { next.archivado = cambios.archivado ? (meta.archivado ?? hoy()) : null; det.push(cambios.archivado ? "archivado" : "desarchivado"); }
+  if ("avisos" in cambios) {
+    if (!AVISOS.includes(cambios.avisos)) return { ok: false, reason: "avisos" };
+    next.avisos = cambios.avisos; det.push(`avisos ${cambios.avisos}`);
+  }
+  if ("perfil" in cambios) {
+    if (cambios.perfil !== null && !/^[a-z]{2,20}$/.test(String(cambios.perfil))) return { ok: false, reason: "perfil" };
+    next.perfil = cambios.perfil || null; det.push(`perfil ${cambios.perfil || "automático"}`);
+  }
+  if (!det.length) return { ok: true, sin_cambios: true };
+  const p = writeMeta(project, next);
+  registrar({ accion: "ajustes", actor, proyecto: project, detalle: det.join(" · "), rutas: [p] });
+  return { ok: true, archivado: next.archivado, avisos: next.avisos, perfil: next.perfil };
+}
+
+/** Guarda instrucciones.md si nadie lo cambió desde `mtime` (null = no existía). Texto vacío lo borra. */
+export function saveInstrucciones(project, markdown, mtime = null, { actor = "panel" } = {}) {
+  if (!SLUG.test(String(project ?? "")) || String(project).startsWith(".") || typeof markdown !== "string") return { ok: false, reason: "parametros" };
+  if (!fs.existsSync(fichaPath(project))) return { ok: false, reason: "no_existe" };
+  const text = markdown.replace(/\r/g, "");
+  if (text.length > LIMITS.instrucciones) return { ok: false, reason: "muy_largo", max: LIMITS.instrucciones };
+  const p = path.join(FLUJOS_DIR, project, INSTRUCCIONES_FILE);
+  let cur = null; try { cur = fs.statSync(p).mtime.toISOString(); } catch {}
+  if ((cur ?? null) !== (mtime ?? null)) return { ok: false, reason: "cambio_en_disco", mtime: cur };
+  if (!text.trim()) {
+    if (!cur) return { ok: true, sin_cambios: true };
+    fs.rmSync(p);
+    registrar({ accion: "instrucciones", actor, proyecto: project, detalle: "borradas", rutas: [p] });
+    return { ok: true, borrado: true };
+  }
+  fs.writeFileSync(p, text.endsWith("\n") ? text : `${text}\n`, "utf8");
+  registrar({ accion: "instrucciones", actor, proyecto: project, detalle: `${text.length} caracteres`, rutas: [p] });
+  return { ok: true, chars: text.length, mtime: fs.statSync(p).mtime.toISOString() };
 }

@@ -5,6 +5,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones:
 ## [Sin publicar]
 
 ### Agregado
+- **Proyectos v2** (lo útil de Claude Code Projects, sin la nube):
+  - **Hilos por estado** (`src/flujos/estados.mjs`): Te espera, Trabajando, Listo para revisión (PR abierto),
+    Aterrizando (PR aprobado), Quieto y Resuelto. Se calcula con el estado de los chats del hilo y los PR que citan
+    (`git.mjs → prInfo`, solo lectura). La lista de proyectos muestra los conteos y un punto rojo con los hilos que te
+    esperan.
+  - **Resolver / reabrir** un hilo a mano (`proyecto.json → hilos.<hilo>.resuelto|reabierto`). También se resuelve
+    solo cuando todos sus PR se completan (sin chats abiertos), cuando la ficha lo dice cerrado o tras 7 días sin
+    actividad. Si un chat suyo vuelve a trabajar, sale de Resuelto. Los resueltos van plegados.
+  - **Próximos pasos con ▶**: cada paso de la ficha abre «Nuevo hilo» con nombre y objetivo ya puestos.
+  - **Instrucciones del proyecto** (`<proyecto>/instrucciones.md`, hasta 16.000 caracteres): reglas fijas aparte del
+    estado. El escribano no las reescribe; los prompts de Retomar, Seguir hilo, Nuevo hilo y «Seguir desde la ficha»
+    las citan. Con historial y restaurar.
+  - **Uso del mes por proyecto e hilo** (`GET /api/flujos/costos?mes=`): costo equivalente a la API, mensajes, US$ por
+    mensaje y re-caché. Pastilla en la lista y tarjeta en el detalle.
+  - **Avisos por proyecto** (`proyecto.json → avisos`): como los del navegador, también cada vez que un chat termina,
+    o solo cuando te necesita. Los proyectos archivados no avisan. `GET /api/flujos/avisos`.
+  - **Archivar proyecto** (`proyecto.json → archivado`): sale de la lista (chip «Archivados») y silencia sus avisos.
+  - **Perfil por defecto del proyecto** (`proyecto.json → perfil`): manda sobre la sugerencia por palabras al abrir
+    chats del proyecto (en «Nueva CLI» lo aplica; en VS Code dice qué `/model` y `/effort` poner).
+  - `POST /api/flujos/hilo/estado`, `POST /api/flujos/ajustes`, `POST /api/flujos/instrucciones`. Los PR de las
+    sesiones guardan su URL.
 - **Chats sueltos** (`src/flujos/sueltos.mjs`): el proyecto especial `sueltos` recibe los chats que ningún proyecto
   tomó (ni por asignación, nombre, US ni sesión origen). El escribano, cuando no tiene hilos por resumir, escribe una
   línea por chat (tema y resumen, con Haiku) en `sueltos/hilos/indice.md` y rehace la ficha como mapa: chats agrupados

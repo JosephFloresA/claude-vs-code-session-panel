@@ -3,7 +3,7 @@ const raw = document.querySelector('meta[name="panel-config"]')?.content ?? "";
 let cfg = {};
 try { cfg = JSON.parse(raw); } catch {}
 export const CFG = {
-  perfil: "default", vscode_label: "VS Code", flujos_dir: "", limits: { ficha: 4500, hilo: 5500 },
+  perfil: "default", vscode_label: "VS Code", flujos_dir: "", limits: { ficha: 4500, hilo: 5500, instrucciones: 16000 },
   brief_migracion: "", extractor: "", historial: false, escriba: false, teclado: true,
   links_via_server: false, ado: false, ...cfg,
 };

@@ -945,3 +945,27 @@ dialog.nueva { width: min(640px, 94vw); }
 .tareabox.fallo { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); background: var(--red-soft); }
 .tareabox .tb-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 360px; }
 .tareabox pre.cmd { max-height: 220px; overflow: auto; white-space: pre-wrap; }
+
+/* ---- Proyectos v2: estados de hilo, pasos, instrucciones, costos, ajustes, archivados ---- */
+.pj-ovgroup { margin: 2px 0 6px; }
+.pj-ovhead { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 11.5px; color: var(--muted); }
+button.pj-ovhead { background: none; border: 0; padding: 2px 0; cursor: pointer; font: inherit; font-size: 11.5px; color: var(--muted); }
+button.pj-ovhead:hover { color: var(--text-2); }
+.pj-ov { font-size: 10.5px; padding: 1px 6px; }
+.pj-prs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px 22px; }
+.pj-prchip { font-size: 10.5px; }
+.pj-h.ov-te_espera { box-shadow: inset 0 0 0 1px var(--red); }
+.pj-h.ov-revision { box-shadow: inset 0 0 0 1px var(--violet); }
+.pj-h.ov-aterrizando { box-shadow: inset 0 0 0 1px var(--amber); }
+.pj-waitdot { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; margin-left: 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 700; }
+.pj-pasos li { display: flex; align-items: flex-start; gap: 6px; }
+.pj-pasos li > span { flex: 1; min-width: 0; }
+.pj-play { flex: none; opacity: .55; }
+.pj-pasos li:hover .pj-play { opacity: 1; }
+.pj-cost { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.pj-cost b { font-size: 16px; }
+.pj-ajustes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.pj-ajustes label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.pj-ajustes select { max-width: 100%; font-size: 12px; }
+.pj-archbar { padding: 4px 10px; }
+.pj-item.pj-arch { opacity: .6; }

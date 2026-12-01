@@ -566,6 +566,13 @@ function testNotify() {
   settings.notify.onlyHidden = was;
 }
 
+// Avisos por proyecto (proyecto.json → /api/flujos/avisos): sid -> "turnos" | "solo_input" | "silencio".
+// Sin entrada, la sesión usa los avisos generales.
+let avisosProy = {};
+async function loadAvisosProy() {
+  try { const r = await fetch("/api/flujos/avisos", { cache: "no-store" }); if (r.ok) avisosProy = await r.json(); } catch {}
+}
+
 function notify() {
   const cur = new Map(state.data.sessions.map((r) => [r.session_id, r]));
   if (state.prev) {
@@ -573,10 +580,14 @@ function notify() {
       const before = state.prev.get(id);
       if (!before) continue;
       const n = settings.notify;
+      const modo = avisosProy[id] ?? "normal";
+      if (modo === "silencio") continue;
+      const termino = r.state === "esperando" && before.state === "trabajando";
       if (r.state === "necesita_input" && before.state !== "necesita_input" && n.necesita) push(`Te necesita: ${r.title}`, r.needs_input_detail ?? "Necesita tu input", r, true);
-      else if (r.state === "esperando" && before.state === "trabajando") {
-        if (r.asks_question && n.pregunta) push(`Te preguntó: ${r.title}`, (r.last_response ?? "").slice(-180), r);
-        else if (n.termino) push(`Terminó: ${r.title}`, (r.last_response ?? "").slice(0, 180), r);
+      else if (modo === "solo_input") continue;
+      else if (termino) {
+        if (r.asks_question && (n.pregunta || modo === "turnos")) push(`Te preguntó: ${r.title}`, (r.last_response ?? "").slice(-180), r);
+        else if (n.termino || modo === "turnos") push(`Terminó: ${r.title}`, (r.last_response ?? "").slice(0, 180), r);
       } else if (r.unseen && !before.unseen && n.sinver) push(`Sin ver: ${r.title}`, "Terminó y no la has visto", r);
     }
   }
@@ -622,3 +633,5 @@ load();
 setInterval(load, 4000);
 loadGit();
 setInterval(loadGit, 20000);
+loadAvisosProy();
+setInterval(loadAvisosProy, 30000);

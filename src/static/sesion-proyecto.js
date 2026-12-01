@@ -168,8 +168,9 @@ export async function terminarSesion(r, { cerrar = true, seguir = null } = {}) {
 export function promptSiguiente(st) {
   const sep = String(CFG.flujos_dir ?? "").includes("\\") ? "\\" : "/";
   const ficha = `${CFG.flujos_dir}${sep}${st.project}${sep}ficha.md`;
-  if (st.modo === "hilo" && st.hilo) return `Proyecto ${st.project}, sigo el hilo ${st.hilo}. Lee la ficha (${ficha}) y hilos/${st.hiloFile ?? `${st.hilo}.md`}. Vengo de una sesión anterior que se cerró para no reescribir su caché: retoma desde lo que dicen la ficha y el hilo.`;
-  return `Proyecto ${st.project}. Lee la ficha (${ficha}) y dime en qué estamos y qué sigue.`;
+  const ins = ` Si existe instrucciones.md en la carpeta del proyecto, síguelo.`;
+  if (st.modo === "hilo" && st.hilo) return `Proyecto ${st.project}, sigo el hilo ${st.hilo}. Lee la ficha (${ficha}) y hilos/${st.hiloFile ?? `${st.hilo}.md`}. Vengo de una sesión anterior que se cerró para no reescribir su caché: retoma desde lo que dicen la ficha y el hilo.${ins}`;
+  return `Proyecto ${st.project}. Lee la ficha (${ficha}) y dime en qué estamos y qué sigue.${ins}`;
 }
 function abrirSiguiente(st, r, seguir) {
   const prompt = promptSiguiente(st);

@@ -60,8 +60,20 @@ export function readMeta(slug) {
   const historias = Array.isArray(m.historias) ? m.historias.filter((h) => Number.isInteger(h?.id)) : [];
   // Sesiones asignadas a mano desde el panel (una sesion pertenece a un solo proyecto).
   const chats = Array.isArray(m.chats) ? m.chats.filter((c) => SID_RE.test(String(c?.id ?? ""))) : [];
-  return { etiquetas, historias, chats };
+  // Marcas manuales por hilo (resuelto / reabierto, ver estados.mjs) y ajustes del proyecto.
+  const hilos = m.hilos && typeof m.hilos === "object" && !Array.isArray(m.hilos)
+    ? Object.fromEntries(Object.entries(m.hilos).filter(([k, v]) => SLUG.test(k) && v && typeof v === "object")
+      .map(([k, v]) => [k, { resuelto: typeof v.resuelto === "string" ? v.resuelto : null, reabierto: typeof v.reabierto === "string" ? v.reabierto : null }]))
+    : {};
+  const archivado = typeof m.archivado === "string" ? m.archivado : null;
+  const avisos = AVISOS.includes(m.avisos) ? m.avisos : "normal";
+  const perfil = typeof m.perfil === "string" && /^[a-z]{2,20}$/.test(m.perfil) ? m.perfil : null;
+  return { etiquetas, historias, chats, hilos, archivado, avisos, perfil };
 }
+/** Avisos por proyecto: normal = los del navegador; turnos = además cada vez que un chat termina; solo_input = solo cuando te necesita. */
+export const AVISOS = ["normal", "turnos", "solo_input"];
+/** Reglas fijas del proyecto (no las reescribe el escribano). Se citan en los prompts de chats nuevos. */
+export const INSTRUCCIONES_FILE = "instrucciones.md";
 const SID_RE = /^[0-9a-f-]{36}$/i;
 const AB = /\bAB#(\d{4,7})\b/g;
 export const abIds = (text) => [...String(text ?? "").matchAll(AB)].map((x) => Number(x[1]));
@@ -114,6 +126,7 @@ export const SUELTOS = "sueltos";
 function chatRow(s, { hilo, via, via_us }) {
   return { session_id: s.session_id, title: s.title ?? s.auto_title, state: s.state, alive: !!s.pid, open_url: s.open_url,
     last_activity: s.last_activity, hilo, first_prompt: String(s.first_prompt ?? "").slice(0, 160),
+    asks_question: !!s.asks_question, prs: s.prs ?? [],
     note: s.note ?? null, note_kind: s.note_kind ?? null, via, via_us };
 }
 
@@ -180,12 +193,18 @@ export function listFlujos(sessions = []) {
       if (live && !h.session_info?.alive) h.session_info = { ...live, via: "chat" };
     }
     let fmtime = null; try { fmtime = fs.statSync(path.join(base, "ficha.md")).mtime.toISOString(); } catch {}
+    const ipath = path.join(base, INSTRUCCIONES_FILE);
+    const itext = read(ipath);
+    let imtime = null; try { imtime = fs.statSync(ipath).mtime.toISOString(); } catch {}
     projects.push({
       slug: d.name, title, updated, estado, path: base, ficha_path: path.join(base, "ficha.md"),
       ficha_chars: ficha.length, ficha_over: ficha.length > LIMITS.ficha, ficha_mtime: fmtime, markdown: ficha,
       bloqueos: bullets(find(secs, "bloqueos")), inconsistencias: bullets(find(secs, "inconsistencias")),
       proximos: bullets(find(secs, "proximos pasos")), reservas: parseReservas(find(secs, "en curso")), hilos, chats,
       etiquetas: meta.etiquetas, historias: meta.historias, asignadas: meta.chats,
+      hilos_meta: meta.hilos, archivado: meta.archivado, avisos: meta.avisos, perfil: meta.perfil,
+      instrucciones: { path: ipath, exists: itext !== null, chars: itext?.length ?? 0, mtime: imtime, over: (itext?.length ?? 0) > LIMITS.instrucciones,
+        markdown: itext ?? "" },
       // AB# que la ficha o los hilos mencionan y aun no estan vinculados: sugerencias para «Vincular».
       us_detectadas: [...new Set([ficha, ...hilos.map((h) => h.markdown)].flatMap(abIds))].filter((id) => !usIds.has(id)).slice(0, 12),
     });

@@ -187,6 +187,19 @@ para empezar un chat nuevo con solo lo necesario.
 Cada cambio en fichas e hilos queda en un historial (git) con quién lo hizo: tú, el panel o el escribano. Desde el
 historial puedes ver diferencias y **restaurar** una versión anterior.
 
+**Qué más muestra cada proyecto:**
+
+- **Hilos por estado**: *Te espera* (un chat pide permiso o te hizo una pregunta), *Trabajando*, *Listo para revisión*
+  (su PR está abierto), *Aterrizando* (su PR está aprobado), *Quieto* y *Resuelto*. Un hilo se resuelve con el botón
+  ✓✓, solo cuando sus PR se completan, o tras 7 días sin actividad. El punto rojo en la lista cuenta los que te esperan.
+- **Próximos pasos con ▶**: arranca un paso como hilo nuevo, con nombre y objetivo ya puestos.
+- **Instrucciones del proyecto** (`instrucciones.md`): reglas fijas (convenciones, qué no tocar, cómo probar). No es el
+  estado y no se pierde al consolidar la ficha. Los chats nuevos del proyecto las reciben en su primer mensaje.
+- **Uso del mes**: cuánto costó cada proyecto e hilo (equivalente a la API).
+- **Avisos y perfil** del proyecto: elige si sus chats avisan como siempre, en cada turno o solo cuando te necesitan, y
+  qué modelo se sugiere para sus chats nuevos.
+- **Archivar**: oculta el proyecto y silencia sus avisos; se recupera desde el chip «Archivados».
+
 ## Atajos de teclado
 
 | Tecla | Acción |

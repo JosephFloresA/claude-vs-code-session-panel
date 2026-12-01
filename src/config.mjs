@@ -95,7 +95,7 @@ export const DB_PATH = path.resolve(pick(resolvePath(env("DB")), resolvePath(fil
 export const FLUJOS_DIR = path.resolve(pick(resolvePath(env("PROJECTS_DIR")), resolvePath(file.projectsDir), path.join(DATA_DIR, "projects")));
 export const FLUJOS_TOOLS = path.resolve(pick(resolvePath(env("TOOLS_DIR")), path.join(APP_ROOT, "tools")));
 export const HISTORIAL_ON = pick(envBool(env("PROJECTS_GIT")), file.projectsHistory, true);
-export const LIMITS = { ficha: 4500, hilo: 5500, ...(file.limits ?? {}) };
+export const LIMITS = { ficha: 4500, hilo: 5500, instrucciones: 16000, ...(file.limits ?? {}) };
 export const RESERVA_VENCE_H = Number(pick(file.reservationHours, 24));
 
 /** Attachments sent from the panel to a chat: kept out of synced folders and deleted after `dias` days. */
