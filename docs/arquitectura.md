@@ -1,7 +1,8 @@
 # Arquitectura
 
-Un proceso Node (sin dependencias npm) que escucha solo en `127.0.0.1`, lee lo que Claude Code y VS Code ya
-escriben en el equipo y sirve un front en JavaScript plano (módulos ES, sin build).
+Un proceso Node (sin dependencias npm) que escucha en `127.0.0.1`, lee lo que Claude Code y VS Code ya
+escriben en el equipo y sirve un front en JavaScript plano (módulos ES, sin build). Opcionalmente (Ajustes › Celular,
+`lan.mjs`) escucha también en la IP privada del Wi-Fi, solo para dispositivos emparejados con QR (`qr.mjs`).
 
 ```mermaid
 flowchart LR

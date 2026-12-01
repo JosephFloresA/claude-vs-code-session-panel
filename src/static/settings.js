@@ -1,11 +1,12 @@
 // Panel de ajustes: apariencia, datos visibles, colores, vistas, avisos y umbrales.
 import { settings, save, FIELDS, BUILTIN_VIEWS, projectColor, resetSettings, exportSettings, importSettings } from "./store.js";
-import { esc, toast, CLI_ON } from "./ui.js";
+import { esc, ago, toast, CLI_ON } from "./ui.js";
+import { TOKEN } from "./perms.js";
 import { icon, VIEW_ICON } from "./icons.js";
 
 const TABS = [
   ["apariencia", "Apariencia"], ["datos", "Datos"], ["colores", "Colores"],
-  ["vistas", "Vistas"], ["avisos", "Avisos"], ["umbrales", "Umbrales"],
+  ["vistas", "Vistas"], ["avisos", "Avisos"], ["umbrales", "Umbrales"], ["celular", "Celular"],
 ];
 let tab = "apariencia";
 const NL = String.fromCharCode(10);
@@ -63,8 +64,74 @@ function pane(knownRepos) {
       field("Importar ajustes", "Pega un JSON exportado", `<button class="btn" data-do="import">Importar</button>`),
       field("Restablecer todo", "", `<button class="btn danger" data-do="reset">Restablecer</button>`),
     ].join("");
+    case "celular": return `<div data-lan><div class="muted">Cargando…</div></div>`;
     default: return "";
   }
+}
+
+// ---------- Celular: el panel en el Wi-Fi de casa (src/lan.mjs) ----------
+const EN_PC = ["127.0.0.1", "localhost"].includes(location.hostname);
+const lanApi = (url, body) => fetch(url, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json", "x-monitor-token": TOKEN }, body: JSON.stringify(body) })
+  .then((x) => x.json()).catch((e) => ({ ok: false, reason: String(e) }));
+let lanQr = null;   // { url, qr, vence } del último código, mientras no venza
+
+function lanHtml(st) {
+  if (!EN_PC) return `<p class="muted">Estás en el celular. Emparejar, revocar y prender o apagar se hace desde el PC.</p>`;
+  if (!st.ok) return `<p class="muted">No se pudo leer el estado (${esc(st.reason ?? "error")}).</p>`;
+  const ip = st.escuchando[0] ?? st.direccion;
+  const opciones = st.direcciones.map((d) => `<option value="${esc(d.address)}" ${d.address === (st.escuchando[0] ?? st.direccion) ? "selected" : ""}>${esc(d.address)} · ${esc(d.nombre)}${d.virtual ? " (virtual)" : ""}</option>`).join("");
+  const vivo = lanQr && Date.parse(lanQr.vence) > Date.now();
+  return `<p class="muted">Abre el panel desde el navegador del celular cuando está en el <b>mismo Wi-Fi</b> que este PC. Solo entran los celulares
+    que emparejes con el código QR; cualquier otro ve «no emparejado». Úsalo en la red de tu casa, no en redes de oficina ni públicas (va sin cifrar).</p>
+    ${field("Acceso desde el celular", st.enabled ? (st.escuchando.length ? `Escuchando en <span class="mono">http://${esc(ip)}:${st.puerto}</span>` : "Prendido, pero no está escuchando") : "Apagado", `<label class="switch"><input type="checkbox" data-lan-on ${st.enabled ? "checked" : ""}><i></i></label>`)}
+    ${st.direcciones.length > 1 ? field("Red", "Si el celular no carga, prueba otra dirección", `<select class="input" data-lan-ip>${opciones}</select>`) : ""}
+    ${st.error ? `<div class="pjn-err">${esc(st.error)}</div>` : ""}
+    ${st.enabled && st.escuchando.length ? `<h4>Emparejar</h4>
+      ${vivo ? `<div class="lan-qr">${lanQr.qr}<div><div>Escanéalo con la cámara del celular.</div>
+        <div class="muted small mono" style="overflow-wrap:anywhere">${esc(lanQr.url)}</div>
+        <div class="muted small">Un solo uso · vence en ${Math.max(1, Math.round((Date.parse(lanQr.vence) - Date.now()) / 60000))} min</div></div></div>`
+        : `<button class="btn primary" data-lan-pair>Emparejar celular</button>`}
+      <p class="muted small">Si el celular no abre la página: la red de Windows debe ser «Privada» y el firewall debe permitir el puerto ${st.puerto}
+        (PowerShell como administrador: <span class="mono">New-NetFirewallRule -DisplayName "Claude Session Panel (Wi-Fi)" -Direction Inbound -Protocol TCP -LocalPort ${st.puerto} -Profile Private -Action Allow</span>).</p>` : ""}
+    <h4>Dispositivos emparejados</h4>
+    ${st.dispositivos.length ? st.dispositivos.map((d) => `<div class="viewrow"><span class="name">${esc(d.nombre)} <span class="muted small">· emparejado ${esc(ago(d.creado))} · visto ${esc(ago(d.visto))}${d.vencido ? " · <b>vencido</b>" : ""}</span></span>
+        <button class="btn danger" data-lan-revoke="${esc(d.id)}">Revocar</button></div>`).join("") : `<div class="muted">Ninguno.</div>`}`;
+}
+
+async function lanRender(el) {
+  const box = el.querySelector("[data-lan]");
+  if (!box) return;
+  const st = EN_PC ? await lanApi("/api/lan") : { ok: true };
+  box.innerHTML = lanHtml(st);
+}
+
+async function lanClick(e, el) {
+  const pair = e.target.closest("[data-lan-pair]");
+  if (pair) {
+    const r = await lanApi("/api/lan/emparejar", {});
+    if (r.ok) { lanQr = r; setTimeout(() => { if (lanQr === r) { lanQr = null; lanRender(el); } }, Date.parse(r.vence) - Date.now() + 500); }
+    else toast(`No se pudo crear el código (${r.reason ?? "error"})`);
+    await lanRender(el); return true;
+  }
+  const rv = e.target.closest("[data-lan-revoke]");
+  if (rv) {
+    if (!confirm("¿Revocar este dispositivo? Tendrá que emparejarse de nuevo.")) return true;
+    const r = await lanApi("/api/lan/revocar", { id: rv.dataset.lanRevoke });
+    toast(r.ok ? "Dispositivo revocado" : `No se pudo revocar (${r.reason ?? "error"})`);
+    await lanRender(el); return true;
+  }
+  return false;
+}
+
+async function lanChange(e, el) {
+  const on = e.target.closest("[data-lan-on]");
+  const ip = e.target.closest("[data-lan-ip]");
+  if (!on && !ip) return false;
+  const body = on ? { on: on.checked } : { on: true, address: ip.value };
+  const r = await lanApi("/api/lan/activar", body);
+  lanQr = null;
+  if (r.ok && r.enabled && !r.escuchando.length) toast("No se pudo escuchar en la red: mira el detalle");
+  await lanRender(el); return true;
 }
 
 function setPath(path, value) {
@@ -81,6 +148,7 @@ export function openSettings(knownRepos, onTestNotify) {
   const render = () => {
     el.querySelector(".stabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("");
     el.querySelector(".spane").innerHTML = pane(knownRepos());
+    if (tab === "celular") lanRender(el);
   };
   el.classList.add("open");
   document.getElementById("scrim").classList.remove("hidden");
@@ -89,6 +157,7 @@ export function openSettings(knownRepos, onTestNotify) {
     const t = e.target.closest("[data-tab]");
     if (t) { tab = t.dataset.tab; render(); return; }
     if (e.target.closest("[data-close]")) { closeSettings(); return; }
+    if (tab === "celular" && await lanClick(e, el)) return;
     const un = e.target.closest("[data-uncolor]");
     if (un) { save((s) => { delete s.projectColors[un.dataset.uncolor]; }); render(); return; }
     const del = e.target.closest("[data-vdel]");
@@ -100,8 +169,9 @@ export function openSettings(knownRepos, onTestNotify) {
     if (d === "import") { const t = prompt("Pega aquí el JSON de ajustes:"); if (t) { try { importSettings(t); } catch { toast("JSON inválido"); } } }
     if (d === "reset" && confirm("¿Restablecer todos los ajustes del panel?")) resetSettings();
   };
-  el.onchange = (e) => {
+  el.onchange = async (e) => {
     const x = e.target;
+    if (tab === "celular" && await lanChange(e, el)) return;
     if (x.dataset.color) { save((s) => { s.projectColors[x.dataset.color] = x.value; }); render(); return; }
     if (x.dataset.quickreplies !== undefined) { save((s) => { s.quickReplies = x.value.split(NL).map((l) => l.trim()).filter(Boolean).slice(0, 12); }); return; }
     if (x.dataset.vname) { save((s) => { s.views.find((v) => v.id === x.dataset.vname).name = x.value || "Vista"; }); return; }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Panel web del monitor de sesiones y de los pseudoproyectos. Solo escucha en 127.0.0.1 (nunca en la red).
+ * Panel web del monitor de sesiones y de los pseudoproyectos. Escucha en 127.0.0.1; en la red solo si se prende el
+ * acceso del celular (lan.mjs: Wi-Fi de casa, apagado por defecto, solo dispositivos emparejados con QR).
  *
  *   node src/dashboard.mjs [--port 7820]
  *   PANEL_CONFIG=<otro config.json> node src/dashboard.mjs     otro perfil (p. ej. un sandbox con su propio puerto)
@@ -11,6 +12,7 @@
  *   rutas/panel.mjs       HTML, estaticos, /ver, /health, /api/config
  *   rutas/sesiones.mjs    sesiones, actividad, busqueda, git, permisos, teclado
  *   rutas/flujos.mjs      pseudoproyectos, escribano, historial, abrir chats
+ *   rutas/lan.mjs, lan.mjs, qr.mjs   panel desde el celular en el Wi-Fi de casa (emparejar con QR)
  *   agente.mjs, motor.mjs sesiones del panel: claude -p manejado sin VS Code (config.cliSessions)
  *   teclado.mjs           enviar/aprobar en pestanas abiertas + auto-aceptar (solo perfil real)
  *   flujos/               modelo (lectura) · cambios (escrituras) · historial (git) · escriba · abrir
@@ -31,6 +33,8 @@ import { createRouter, createToken, send } from "./http/base.mjs";
 import * as rutasPanel from "./rutas/panel.mjs";
 import * as rutasSesiones from "./rutas/sesiones.mjs";
 import * as rutasFlujos from "./rutas/flujos.mjs";
+import * as rutasLan from "./rutas/lan.mjs";
+import { cerrarLan, configurarLan } from "./lan.mjs";
 import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
 import { startEscriba } from "./flujos/escriba.mjs";
@@ -45,18 +49,22 @@ setMode(false);
 
 const token = createToken();
 const router = createRouter({ token });
-for (const m of [rutasPanel, rutasSesiones, rutasFlujos]) m.register(router, { token });
+for (const m of [rutasPanel, rutasSesiones, rutasFlujos, rutasLan]) m.register(router, { token });
 
 const server = http.createServer(async (req, res) => {
   const host = String(req.headers.host ?? "").toLowerCase();
   if (host !== `127.0.0.1:${PORT}` && host !== `localhost:${PORT}`) { send(res, 421, "text/plain", "host no permitido"); return; }
-  const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
+  await atender(req, res, new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`));
+});
+
+/** Enrutador comun del servidor local y del de la red (este ultimo ya valido Host y dispositivo). */
+async function atender(req, res, url) {
   try {
     if (!(await router.handle(req, res, url))) send(res, 404, "text/plain", "no encontrado");
   } catch (e) {
     if (!res.headersSent) send(res, 500, "text/plain; charset=utf-8", `error: ${e?.message ?? e}`);
   }
-});
+}
 
 server.on("error", (e) => {
   if (e.code === "EADDRINUSE") console.error(`El puerto ${PORT} ya está en uso (¿el panel ya corre?). Usa --port N o "port" en ${CONFIG_FILE}.`);
@@ -65,7 +73,7 @@ server.on("error", (e) => {
 });
 
 // Apagado limpio: deja de aceptar conexiones y sale (la tarea programada o panel.ps1 lo vuelven a levantar).
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { gestor.cerrarTodo(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { gestor.cerrarTodo(); cerrarLan(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
 process.on("unhandledRejection", (e) => console.error(`[${new Date().toISOString()}] promesa rechazada sin manejar:`, e));
 
 server.listen(PORT, "127.0.0.1", () => {
@@ -73,6 +81,7 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`  config: ${CONFIG_FILE} · proyectos: ${FLUJOS_DIR} · escribano: ${ESCRIBA.on ? ESCRIBA.model : "apagado"}`);
   console.log(`  raices de trabajo: ${WORKSPACE_ROOTS.length ? WORKSPACE_ROOTS.join(", ") : "(automaticas)"} · Azure DevOps: ${ADO_ORG ?? "apagado"}`);
   if (panelElevado()) console.warn("  ATENCION: el panel corre como administrador. Las sesiones claude que abre salen elevadas; «Reiniciar VS Code» lo abre sin elevar. Arráncalo con la tarea programada o desde una consola normal.");
+  configurarLan(atender);   // celular en el Wi-Fi de casa, si se prendio en Ajustes › Celular
   startHistorial();    // flujos/ en git: commit por cambio + barrido de ediciones externas cada minuto
   startEscriba();      // mantiene hilos/*.md desde las transcripciones
   startAutoAccept();   // solo perfil real
