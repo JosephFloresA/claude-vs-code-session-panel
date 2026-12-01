@@ -13,6 +13,7 @@
  *   rutas/sesiones.mjs    sesiones, actividad, busqueda, git, permisos, teclado
  *   rutas/flujos.mjs      pseudoproyectos, escribano, historial, abrir chats
  *   rutas/lan.mjs, lan.mjs, qr.mjs   panel desde el celular en el Wi-Fi de casa (emparejar con QR)
+ *   rutas/jefe.mjs        «Jefe»: un mensaje → proyecto e hilo → sesión del panel (flujos/jefe.mjs)
  *   agente.mjs, motor.mjs sesiones del panel: claude -p manejado sin VS Code (config.cliSessions)
  *   teclado.mjs           enviar/aprobar en pestanas abiertas + auto-aceptar (solo perfil real)
  *   flujos/               modelo (lectura) · cambios (escrituras) · historial (git) · escriba · abrir
@@ -34,6 +35,7 @@ import * as rutasPanel from "./rutas/panel.mjs";
 import * as rutasSesiones from "./rutas/sesiones.mjs";
 import * as rutasFlujos from "./rutas/flujos.mjs";
 import * as rutasLan from "./rutas/lan.mjs";
+import * as rutasJefe from "./rutas/jefe.mjs";
 import { cerrarLan, configurarLan } from "./lan.mjs";
 import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
@@ -49,7 +51,7 @@ setMode(false);
 
 const token = createToken();
 const router = createRouter({ token });
-for (const m of [rutasPanel, rutasSesiones, rutasFlujos, rutasLan]) m.register(router, { token });
+for (const m of [rutasPanel, rutasSesiones, rutasFlujos, rutasLan, rutasJefe]) m.register(router, { token });
 
 const server = http.createServer(async (req, res) => {
   const host = String(req.headers.host ?? "").toLowerCase();

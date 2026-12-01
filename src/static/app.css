@@ -977,3 +977,7 @@ button.pj-ovhead:hover { color: var(--text-2); }
 /* Ajustes › Celular: QR de emparejamiento (src/lan.mjs) */
 .lan-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 6px 0 10px; }
 .lan-qr svg { width: 220px; height: 220px; border-radius: 8px; flex: none; }
+
+/* Jefe (jefe-dialogo.js) */
+.jefe-lista { display: flex; flex-direction: column; gap: 6px; }
+.jefe-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }

@@ -16,6 +16,7 @@ import { setRowsSource, terminarSesion } from "./sesion-proyecto.js";
 import { initVscode } from "./vscode.js";
 import { initIncognito } from "./incognito.js";
 import { initPanelCli, accionPanel, enviarPanel, responderPanel, seguirEnVivo } from "./panel-cli.js";
+import { initJefe } from "./jefe-dialogo.js";
 import { esPanel, esOtro, AVISO_OTRO } from "./ui.js";
 
 const state = {
@@ -469,6 +470,7 @@ $("#btn-help").addEventListener("click", () => $("#dlg-help").showModal());
 initVscode();
 initIncognito();
 initPanelCli({ current: () => current(), load: () => load(), openChat: (id) => ctx.openChat(id), rows: () => state.data?.sessions ?? [] });
+initJefe({ load: () => load(), openChat: (id) => ctx.openChat(id) });
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });
   if (settings.notify.enabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();

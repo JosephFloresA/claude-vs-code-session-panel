@@ -175,6 +175,12 @@ function runClaude(prompt, system = SYSTEM, timeoutMs = 180_000) {
   });
 }
 
+/** Consulta suelta al modelo del escribano (mismo aislamiento), p. ej. el «Jefe» (jefe.mjs). */
+export function consultarModelo(prompt, system, timeoutMs = 90_000) {
+  if (!ESCRIBA_ON) return Promise.resolve({ ok: false, error: "escriba_apagado" });
+  return runClaude(prompt, system, timeoutMs);
+}
+
 // ---------- escritura del hilo ----------
 function backup(project, hiloFile, text) {
   const dir = path.join(FLUJOS_DIR, project, ".escriba", hiloFile.replace(/\.md$/, ""));

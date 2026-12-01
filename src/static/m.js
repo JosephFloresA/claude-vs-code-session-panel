@@ -1,5 +1,5 @@
 // Panel para el celular (/m), hecho desde cero. Pensado para una mano y para la pregunta «¿quién me necesita y qué hago?».
-//   Inicio    lo que te necesita, con la acción en la misma tarjeta (aprobar, rechazar, elegir, responder rápido);
+//   Inicio    «Jefe» arriba (escribes qué quieres → proyecto e hilo → sesión nueva) y lo que te necesita, con la acción en la misma tarjeta (aprobar, rechazar, elegir, responder rápido);
 //             debajo lo que está trabajando y lo que espera tu turno.
 //   Chats     todas las sesiones, con filtro; al tocar una, la conversación como app de mensajería.
 //   Proyectos estado, próximos pasos (▶ arrancar uno), hilos, chats y ficha.
@@ -12,6 +12,7 @@ import { renderMarkdown } from "./markdown.js";
 import { CFG } from "./config.js";
 import { prompts, slugHilo } from "./prompts.js";
 import { PERFILES, perfil, sugerirPerfil } from "./perfiles.js";
+import { describir, lanzarOpcion, motorDe, razonJefe } from "./jefe.js";
 
 // ---------- utilidades ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -209,7 +210,55 @@ function vistaInicio() {
     ${turno.length ? `<div class="sec">Tu turno <span class="n">${turno.length}</span>${turno.length > 5 ? `<button class="more" data-ir="chats">Ver todas</button>` : ""}</div>
       <div class="list">${turno.slice(0, 5).map((s) => filaSesion(s)).join("")}</div>` : ""}
     ${pausa ? `<div class="sec">En pausa <span class="n">${pausa}</span><button class="more" data-ir="chats">Ver en Chats</button></div>` : ""}`;
-  pintar(html, JSON.stringify(["I", S.pend.map((p) => [p.session_id, p.summary]), S.sesiones.map((s) => [s.session_id, s.state, s.last_activity, s.unseen, s.asks_question, s.last_action?.at])]));
+  const firma = JSON.stringify(["I", S.pend.map((p) => [p.session_id, p.summary]), S.sesiones.map((s) => [s.session_id, s.state, s.last_activity, s.unseen, s.asks_question, s.last_action?.at])]);
+  // El «Jefe» queda fijo arriba (no se repinta, para no perder lo que escribes); solo cambia la lista.
+  if (!$("#view #f-jefe")) {
+    S.firma = "";
+    let borrador = ""; try { borrador = sessionStorage.getItem("m-jefe") ?? ""; } catch {}
+    $("#view").innerHTML = `<form class="jefe" id="f-jefe" autocomplete="off">
+      <textarea name="texto" rows="2" placeholder="¿Qué necesitas? Te llevo al proyecto y al hilo" enterkeyhint="send" aria-label="Mensaje para el Jefe">${esc(borrador)}</textarea>
+      <button type="submit" class="btn pri" aria-label="Ir">${ICO.open}</button>
+      <small>Elige proyecto e hilo, lanza una sesión en el PC y te lleva a ella.</small></form><div id="inicio-lista"></div>`;
+  }
+  if (firma === S.firma) return;
+  S.firma = firma;
+  $("#inicio-lista").innerHTML = html;
+}
+
+// ---------- Jefe ----------
+async function jefe(form) {
+  const texto = form.texto.value.trim(), btn = $("[type=submit]", form);
+  if (texto.length < 3) { form.texto.focus(); return; }
+  btn.disabled = true; form.classList.add("busy"); toast("Buscando el proyecto…", 60000);
+  const r = await post("/api/jefe", { texto });
+  btn.disabled = false; form.classList.remove("busy");
+  if (!r.ok) { toast(`No se pudo: ${razonJefe(r)}`, 6000); return; }
+  if (!r.cli) { toast("Las sesiones con el CLI están desactivadas en el PC (config.cliSessions)", 7000); return; }
+  S.jefe = { texto, ops: [r.decision, ...r.alternativas] };
+  if (!S.jefe.ops.some((o) => o.accion === "suelto")) S.jefe.ops.push({ accion: "suelto", motivo: "", cwd: r.decision.cwd, info: null });
+  if (r.auto) { await lanzarJefe(0); return; }
+  toast("", 1);
+  hojaJefe(r);
+}
+function hojaJefe(r) {
+  const op = (o, i) => { const d = describir(o), m = motorDe(S.jefe.texto, o);
+    return `<button class="item" data-jefe-op="${i}">${i === 0 ? ICO.play : ICO.chev}<span>${esc(d.titulo)}<small>${esc(d.detalle)}${o.motivo ? ` · ${esc(o.motivo)}` : ""} · ${esc(m.model)} ${esc(m.effort)}</small></span></button>`; };
+  abrirHoja(`<h3>¿A dónde lo llevo?</h3>
+    <div class="note">${r.fuente === "modelo" ? `No estoy seguro (confianza ${Math.round((r.decision.confianza ?? 0) * 100)} %).` : "El modelo no respondió; estas opciones salen de las palabras del mensaje."} Elige una:</div>
+    ${S.jefe.ops.map(op).join("")}
+    <button class="item" data-jefe-mano>${ICO.file}<span>Armarla a mano<small>Abre «Nueva sesión» con tu mensaje</small></span></button>`);
+}
+async function lanzarJefe(i) {
+  const o = S.jefe?.ops?.[i];
+  if (!o) return;
+  cerrarHoja();
+  toast(`→ ${describir(o).titulo} · lanzando en el PC…`, 30000);
+  const r = await lanzarOpcion(post, S.jefe.texto, o);
+  if (!r.ok) { toast(`No se pudo lanzar: ${razonJefe(r)}`, 7000); return; }
+  const f = $("#f-jefe"); if (f) f.texto.value = "";
+  try { sessionStorage.removeItem("m-jefe"); } catch {}
+  toast(`→ ${describir(r.opcion ?? o).titulo}`, 3500);
+  ir(`s=${r.session_id}`);
 }
 
 // ---------- Chats ----------
@@ -591,6 +640,8 @@ document.addEventListener("click", (e) => {
     const p = proyecto(ruta.slug), paso = plano(p.proximos[Number(x.dataset.paso)]);
     nuevaCon(prompts.nuevo(p, slugHilo(paso.split(/[.:(]/)[0]) || "paso", paso), cwdDe(p)); return;
   }
+  if ((x = t("[data-jefe-op]"))) { lanzarJefe(Number(x.dataset.jefeOp)); return; }
+  if (t("[data-jefe-mano]")) { cerrarHoja(); nuevaCon(S.jefe.texto, S.jefe.ops[0]?.cwd); return; }
   if ((x = t("[data-ir]"))) { ir(x.dataset.ir); return; }
   if ((x = t("#tabs [data-tab]"))) {
     const tab = x.dataset.tab;
@@ -603,11 +654,16 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "composer") { enviarComposer(e); return; }
   e.preventDefault();
   if (e.target.id === "f-nueva") lanzar(e.target);
+  if (e.target.id === "f-jefe") jefe(e.target);
   if (e.target.id === "f-buscar") { const q = e.target.q.value; buscar(q); e.target.q.blur(); history.replaceState(history.state, "", `#buscar&q=${encodeURIComponent(q.trim())}`); }
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "filtro") { S.filtro = e.target.value; vistaChats(); }
   if (e.target.id === "text") { alto(); guardarBorrador(); }
+  if (e.target.closest?.("#f-jefe")) { try { sessionStorage.setItem("m-jefe", e.target.value); } catch {} }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("#f-jefe") && e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); e.target.form.requestSubmit(); }
 });
 $("#text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); enviarComposer(); } });
 $("#back").addEventListener("click", atras);

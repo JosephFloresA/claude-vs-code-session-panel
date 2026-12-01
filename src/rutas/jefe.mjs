@@ -1,0 +1,65 @@
+/**
+ * «Jefe»: escribes qué quieres y el panel elige el proyecto y el hilo (flujos/jefe.mjs), crea lo que falte y lanza
+ * una sesión del panel (claude -p) con el mensaje. El texto del primer mensaje lo arma el front con static/prompts.js
+ * (los mismos textos de Retomar / Seguir hilo / Nuevo hilo), para que el escribano siga el chat igual que siempre.
+ *   POST /api/jefe          { texto }  → { decision, alternativas[], auto, fuente, cost }  (cada opción trae `info`)
+ *   POST /api/jefe/lanzar   { texto, opcion, prompt, model?, effort?, modo?, cwd? } → { session_id, opcion }
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { collectSessions } from "../core.mjs";
+import { CLI_SESIONES } from "../config.mjs";
+import { gestor } from "../agente.mjs";
+import { FLUJOS_DIR, INSTRUCCIONES_FILE, listFlujos } from "../flujos/modelo.mjs";
+import { createHilo, createProyecto } from "../flujos/cambios.mjs";
+import { consultarModelo } from "../flujos/escriba.mjs";
+import { carpetaDe, enrutar, normalizar } from "../flujos/jefe.mjs";
+
+const sesiones = () => collectSessions({ hours: 168, includeArchived: true }).sessions;
+const oneLine = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+/** Lo que el front necesita para armar el primer mensaje con prompts.js. */
+function info(o, flujos) {
+  if (o.accion === "suelto") return null;
+  if (o.accion === "proyecto_nuevo") {
+    const base = path.join(FLUJOS_DIR, o.proyecto_nuevo);
+    return { slug: o.proyecto_nuevo, title: o.titulo, ficha_path: path.join(base, "ficha.md"), instrucciones: { exists: false }, historias: [], perfil: null, nuevo: true };
+  }
+  const p = flujos.projects.find((x) => x.slug === o.proyecto);
+  if (!p) return null;
+  return { slug: p.slug, title: p.title, ficha_path: p.ficha_path, perfil: p.perfil ?? null,
+    instrucciones: { exists: !!p.instrucciones?.exists, path: p.instrucciones?.path ?? path.join(p.path, INSTRUCCIONES_FILE) },
+    historias: (p.historias ?? []).map((h) => ({ id: h.id })) };
+}
+
+export function register(router) {
+  router.post("/api/jefe", async (c) => {
+    const ss = sesiones(), flujos = listFlujos(ss);
+    const r = await enrutar(c.body.texto, { flujos, sessions: ss, modelo: (p, s) => consultarModelo(p, s) });
+    if (r.ok) for (const o of [r.decision, ...r.alternativas]) o.info = info(o, flujos);
+    c.json(200, { ...r, cli: CLI_SESIONES.on });
+  }, { limit: 64 * 1024 });
+
+  router.post("/api/jefe/lanzar", (c) => {
+    if (!CLI_SESIONES.on) return c.json(404, { ok: false, reason: "cli_desactivado" });
+    const texto = String(c.body.texto ?? "").trim(), prompt = String(c.body.prompt ?? "").trim();
+    if (!prompt) return c.json(200, { ok: false, reason: "prompt" });
+    const ss = sesiones(), flujos = listFlujos(ss);
+    const o = normalizar(c.body.opcion, flujos);
+    if (!o) return c.json(200, { ok: false, reason: "opcion_invalida" });
+    if (o.accion === "proyecto_nuevo") {
+      const r = createProyecto(o.proyecto_nuevo, o.titulo, oneLine(texto, 400));
+      if (!r.ok) return c.json(200, { ...r, paso: "crear_proyecto" });
+    }
+    if (o.accion === "hilo_nuevo") {
+      const r = createHilo(o.proyecto, o.hilo_nuevo, oneLine(texto, 400));
+      if (!r.ok) return c.json(200, { ...r, paso: "crear_hilo" });
+    }
+    const pedido = String(c.body.cwd ?? "").trim();
+    const cwd = pedido && fs.existsSync(pedido) ? pedido : carpetaDe(o.proyecto ?? o.proyecto_nuevo ?? null, flujos, ss);
+    try {
+      const r = gestor.crear({ cwd, prompt, model: c.body.model || undefined, effort: c.body.effort || undefined, modo: c.body.modo || undefined });
+      c.json(200, { ...r, opcion: o, cwd });
+    } catch (e) { c.json(e.status ?? 400, { ok: false, reason: e.reason ?? "error", error: e.message }); }
+  }, { limit: 128 * 1024 });
+}
