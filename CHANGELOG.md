@@ -4,7 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones:
 
 ## [Sin publicar]
 
+### Corregido
+- **VS Code se abría como «[Administrator]»** tras «Reiniciar VS Code»: si el panel corría elevado (arrancado desde
+  una consola de administrador, p. ej. una terminal de un VS Code elevado), Start-Process heredaba la elevación y el
+  ciclo se repetía. Ahora `vscode.ps1` abre VS Code con `explorer.exe` (token normal) cuando está elevado,
+  `panel.ps1 Start/Restart` desde una consola elevada arranca el panel con la tarea programada (RunLevel Limited), y el
+  panel avisa al arrancar y en `/api/diagnostico` (`elevated`).
+
 ### Agregado
+- **Seguir desde la ficha hereda los atributos** (`src/herencia.mjs`): la sesión nueva recibe la nota y su tipo,
+  fijada, auto-aceptar, título propio y el proyecto/hilo de la anterior (con el escribano sembrado). El panel registra
+  la herencia (`POST /api/herencia`, `<data>/herencias.json`) y reconoce a la hija por «Continúa la sesión <8>» en su
+  primer mensaje. Vence a las 2 h.
+- **Errores y lo que se probó**: el escribano mantiene en cada hilo la sección «Errores y lo que se probó (no
+  repetir)» (error literal, intento, resultado y qué hacer; incluye correcciones del usuario) y en la ficha «No
+  repetir» (hasta 6 lecciones del proyecto). Los prompts de chats nuevos piden revisarlas antes de proponer.
 - **Proyectos v2** (lo útil de Claude Code Projects, sin la nube):
   - **Hilos por estado** (`src/flujos/estados.mjs`): Te espera, Trabajando, Listo para revisión (PR abierto),
     Aterrizando (PR aprobado), Quieto y Resuelto. Se calcula con el estado de los chats del hilo y los PR que citan

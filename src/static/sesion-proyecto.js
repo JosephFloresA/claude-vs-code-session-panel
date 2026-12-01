@@ -165,15 +165,18 @@ export async function terminarSesion(r, { cerrar = true, seguir = null } = {}) {
 }
 
 /** Mensaje de la sesión nueva tras «Seguir desde la ficha»: el del hilo, o retomar el proyecto si no tiene hilo. */
-export function promptSiguiente(st) {
+// «Continúa la sesión <8>»: con esa marca el panel reconoce a la sesión nueva y le copia los atributos de la anterior
+// (nota, fijada, auto-aceptar, título, proyecto e hilo; src/herencia.mjs).
+export function promptSiguiente(st, parent = null) {
   const sep = String(CFG.flujos_dir ?? "").includes("\\") ? "\\" : "/";
   const ficha = `${CFG.flujos_dir}${sep}${st.project}${sep}ficha.md`;
-  const ins = ` Si existe instrucciones.md en la carpeta del proyecto, síguelo.`;
+  const ins = ` Si existe instrucciones.md en la carpeta del proyecto, síguelo. Antes de proponer, revisa «No repetir» y «Errores y lo que se probó».${parent ? ` (Continúa la sesión ${parent.slice(0, 8)}.)` : ""}`;
   if (st.modo === "hilo" && st.hilo) return `Proyecto ${st.project}, sigo el hilo ${st.hilo}. Lee la ficha (${ficha}) y hilos/${st.hiloFile ?? `${st.hilo}.md`}. Vengo de una sesión anterior que se cerró para no reescribir su caché: retoma desde lo que dicen la ficha y el hilo.${ins}`;
   return `Proyecto ${st.project}. Lee la ficha (${ficha}) y dime en qué estamos y qué sigue.${ins}`;
 }
-function abrirSiguiente(st, r, seguir) {
-  const prompt = promptSiguiente(st);
+async function abrirSiguiente(st, r, seguir) {
+  const h = await post("/api/herencia", { parent: r.session_id, project: st.project ?? null, hilo: st.modo === "hilo" ? st.hilo ?? null : null });
+  const prompt = promptSiguiente(st, h.ok ? r.session_id : null);
   if (seguir === "cli") nuevaConTexto({ prompt, cwd: r.cwd ?? "" });
   else openVs(`vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(prompt)}`, "Sesión nueva abierta en VS Code desde la ficha", { send: true });
 }

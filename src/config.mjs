@@ -11,6 +11,7 @@
  * Every path or switch lives here (not in each module): a new install or a second profile (for example a
  * sandbox with its own CLAUDE_CONFIG_DIR and port) is just another config file.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -198,9 +199,23 @@ export function publicConfig() {
   };
 }
 
+/**
+ * ¿Corre el panel como administrador? Entonces todo lo que abre (VS Code al reiniciar, sesiones claude, sus
+ * terminales) sale elevado: VS Code muestra «[Administrator]». `net session` solo funciona elevado. Se mide una vez.
+ */
+let elevado = null;
+export function panelElevado() {
+  if (elevado !== null) return elevado;
+  if (process.platform !== "win32") return (elevado = false);
+  try { execFileSync("net", ["session"], { stdio: "ignore", windowsHide: true, timeout: 5000 }); elevado = true; }
+  catch { elevado = false; }
+  return elevado;
+}
+
 /** Summary printed at startup and served by /api/diagnostico. */
 export function describeConfig() {
   return {
+    elevated: panelElevado(),
     config_file: CONFIG_FILE, config_file_found: fs.existsSync(CONFIG_FILE), profile: PROFILE, port: PORT,
     claude_home: CLAUDE_HOME, workspace_roots: WORKSPACE_ROOTS, data_dir: DATA_DIR, database: DB_PATH,
     projects_dir: FLUJOS_DIR, scribe: ESCRIBA.on ? ESCRIBA.model : false,

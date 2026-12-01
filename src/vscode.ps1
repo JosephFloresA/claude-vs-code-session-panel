@@ -170,12 +170,21 @@ if (-not $path -or -not (Test-Path -LiteralPath $path)) {
 if (-not $path) { Out-Json @{ ok = $false; reason = "sin_exe"; cerrados = $cerrados } }
 # Sin las variables VSCODE_*/ELECTRON_* que hereda una terminal de VS Code (si no, Code.exe arranca como proceso interno).
 Get-ChildItem Env: | Where-Object { $_.Name -match '^(VSCODE_|ELECTRON_)' } | ForEach-Object { Remove-Item "Env:$($_.Name)" }
-Start-Process -FilePath $path
+# Si este proceso esta elevado (panel arrancado desde una consola de administrador), Start-Process abriria VS Code
+# como «[Administrator]» y con el sus terminales y chats. explorer.exe lo abre con el token normal de la sesion.
+$elevado = ([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$sinElevar = $false
+if ($elevado -and (Get-Process explorer -ErrorAction SilentlyContinue)) {
+    Start-Process -FilePath (Join-Path $env:WINDIR "explorer.exe") -ArgumentList "`"$path`""
+    $sinElevar = $true
+} else { Start-Process -FilePath $path }
 # Espera la ventana nueva (VS Code restaura las ventanas y conversaciones de la ultima vez).
 $deadline = (Get-Date).AddSeconds(20)
 do { Start-Sleep -Milliseconds 700; $now = Get-State } while ($now.ventanas.Count -eq 0 -and (Get-Date) -lt $deadline)
 $now.cerrados = $cerrados
 $now.abierto = $true
+$now.elevado = $elevado
+$now.abierto_sin_elevar = $sinElevar
 $now.ok = $now.ventanas.Count -gt 0
 if (-not $now.ok) { $now.reason = "sin_ventana_tras_abrir" }
 Out-Json $now

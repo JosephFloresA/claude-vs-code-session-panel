@@ -39,6 +39,7 @@ import { archiveHilo, asignarSesion, createHilo, createProyecto, desasignarSesio
 import { anotarEstados, prsCitados } from "../flujos/estados.mjs";
 import { prInfo } from "../git.mjs";
 import { analizarMes } from "../costos.mjs";
+import { herencias, registrarHerencia } from "../herencia.mjs";
 import { consultar, infoDe } from "../flujos/ado.mjs";
 import { annotate, estadoSesion, forceHilo, forceSesion, sembrar } from "../flujos/escriba.mjs";
 import { diffCommit, estadoHistorial, historial } from "../flujos/historial.mjs";
@@ -172,6 +173,17 @@ export function register(router) {
     catch (e) { c.json(400, { ok: false, reason: String(e.message ?? e) }); }
   });
   router.get("/api/flujos/avisos", (c) => c.json(200, avisosPorSesion()));
+
+  // «Seguir desde la ficha»: la sesión nueva hereda nota, fijada, auto-aceptar, título y proyecto/hilo (herencia.mjs).
+  router.post("/api/herencia", (c) => c.json(200, registrarHerencia({ parent: c.body.parent, project: c.body.project || null, hilo: c.body.hilo || null })));
+  router.get("/api/herencia", (c) => c.json(200, herencias()));
+}
+
+/** Asigna la sesión hija al proyecto/hilo del padre y, con hilo, la siembra en el escribano (desde su comienzo). */
+export function asignarHija(project, hija, hilo) {
+  const r = asignarSesion(project, hija.session_id, hilo || null, { titulo: hija.title ?? "" });
+  if (r.ok && hilo && hija.transcript_path) r.escriba = sembrar(hija.session_id, { project, hilo, transcript: hija.transcript_path, reciente: false });
+  return r;
 }
 
 /** Sesión -> { project, hilo } de los proyectos (con las sesiones de las últimas `horas`). */

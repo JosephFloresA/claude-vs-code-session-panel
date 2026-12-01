@@ -31,7 +31,7 @@ export async function copy(text, label, onlyCopy = false, { perfilId = null } = 
 
 const usTxt = (p) => ((p.historias ?? []).length ? ` Historias de usuario vinculadas: ${p.historias.map((h) => `AB#${h.id}`).join(", ")}.` : "");
 // Instrucciones del proyecto (instrucciones.md): reglas fijas que todo chat nuevo del proyecto debe seguir.
-const insTxt = (p) => (p.instrucciones?.exists ? ` Sigue las instrucciones del proyecto (${p.instrucciones.path}).` : "");
+const insTxt = (p) => `${p.instrucciones?.exists ? ` Sigue las instrucciones del proyecto (${p.instrucciones.path}).` : ""} Antes de proponer, revisa «No repetir» y «Errores y lo que se probó».`;
 export const prompts = {
   retomar: (p) => `Proyecto ${p.slug}. Lee la ficha (${p.ficha_path}) y dime en qué estamos y qué sigue.${insTxt(p)}${usTxt(p)}`,
   hilo: (p, h) => `Proyecto ${p.slug}, sigo el hilo ${h.name}. Lee la ficha y hilos/${h.file}.${insTxt(p)}`,

@@ -538,6 +538,7 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
       title: m?.custom_title ?? tr?.title ?? clip(tr?.first_prompt ?? h?.first_prompt, 70) ?? "(sin título)",
       auto_title: tr?.title ?? null,
       pinned: !!m?.pinned,
+      custom_title: m?.custom_title ?? null,
       archived,
       // Terminó y no la viste: marca de la extension, salvo que la marcaras vista en el panel
       // despues de su ultima respuesta (el panel no puede borrar la marca de VS Code).
