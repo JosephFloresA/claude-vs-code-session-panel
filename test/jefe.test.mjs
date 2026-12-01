@@ -1,7 +1,7 @@
 // «Jefe» (src/flujos/jefe.mjs): catálogo, lectura de la respuesta, validación contra lo que existe y respaldo por pistas.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { automatico, catalogo, carpetaDe, enrutar, leerJson, normalizar, UMBRAL } from "../src/flujos/jefe.mjs";
+import { automatico, catalogo, carpetaDe, chatsAbiertos, enrutar, leerJson, normalizar, UMBRAL } from "../src/flujos/jefe.mjs";
 
 const hilo = (name, obj, extra = {}) => ({ name, file: `${name}.md`, estado: "activo", markdown: `# Hilo: ${name}\n## Objetivo del hilo\n${obj}\n`, ...extra });
 const FLUJOS = { projects: [
@@ -81,4 +81,41 @@ test("automatico: dudar entre hilos del mismo proyecto no frena; otro proyecto s
   assert.equal(automatico(d, [{ accion: "retomar", proyecto: "b" }], 0.78, "modelo"), false);
   assert.equal(automatico(d, [{ accion: "retomar", proyecto: "b" }], 0.9, "modelo"), true);
   assert.equal(automatico(d, [], 0.9, "pistas"), false);
+});
+
+const AHORA = new Date().toISOString();
+const VIVAS = [
+  { session_id: "s1aaaaaa-0000-0000-0000-000000000001", cwd: "C:\repos\panel", motor: "panel", state: "esperando", last_activity: AHORA, title: "Panel celular" },
+  { session_id: "s2bbbbbb-0000-0000-0000-000000000002", motor: "vscode", pid: 10, state: "trabajando", last_activity: AHORA, title: "Alertas" },
+  { session_id: "s3cccccc-0000-0000-0000-000000000003", motor: "otro", pid: 11, state: "esperando", last_activity: AHORA, title: "Escribano" },
+  { session_id: "s4dddddd-0000-0000-0000-000000000004", motor: "vscode", pid: null, state: "cerrada", last_activity: AHORA, title: "Cerrada" },
+];
+const FL2 = { projects: FLUJOS.projects.map((p) => (p.slug === "herramientas_claude" ? { ...p, chats: [{ session_id: VIVAS[0].session_id, hilo: "panel-celular", last_activity: AHORA }] } : p)) };
+
+test("chatsAbiertos: solo panel o VS Code vivo, sin escribano ni cerradas, con su proyecto", () => {
+  const cs = chatsAbiertos(VIVAS, FL2);
+  assert.deepEqual(cs.map((c) => c.id8), ["s1aaaaaa", "s2bbbbbb"]);
+  assert.equal(cs[0].proyecto, "herramientas_claude"); assert.equal(cs[0].hilo, "panel-celular");
+});
+
+test("enviar_chat: va al chat por su id8; un id que no existe se descarta", async () => {
+  const r = await enrutar("dile al chat del celular que corra los tests", { flujos: FL2, sessions: VIVAS,
+    modelo: modelo({ accion: "enviar_chat", chat: "s1aaaaaa", confianza: 0.9, alternativas: [{ accion: "enviar_chat", chat: "zzzzzzzz" }] }) });
+  assert.equal(r.decision.accion, "enviar_chat"); assert.equal(r.decision.chat, VIVAS[0].session_id);
+  assert.equal(r.decision.proyecto, "herramientas_claude"); assert.equal(r.auto, true);
+  assert.equal(r.alternativas.some((a) => a.chat === "zzzzzzzz"), false);
+  assert.equal(normalizar({ accion: "enviar_chat", chat: "s3cccccc" }, FL2, chatsAbiertos(VIVAS, FL2)), null, "el escribano no recibe mensajes");
+});
+
+test("tareas: 2 o más con destino propio, nunca se lanzan solas; una sola se ignora", async () => {
+  const r = await enrutar("haz A en el panel y B en alertas", { flujos: FL2, sessions: VIVAS,
+    modelo: modelo({ accion: "seguir_hilo", proyecto: "herramientas_claude", hilo: "panel-celular", confianza: 0.95,
+      tareas: [{ texto: "haz A en el panel", accion: "seguir_hilo", proyecto: "herramientas_claude", hilo: "panel-celular" },
+        { texto: "haz B en alertas", accion: "hilo_nuevo", proyecto: "alertas_dch", hilo_nuevo: "tarea b" },
+        { texto: "x", accion: "retomar", proyecto: "inventado" }] }) });
+  assert.equal(r.tareas.length, 2); assert.equal(r.auto, false);
+  assert.equal(r.tareas[1].decision.hilo_nuevo, "tarea-b");
+  const una = await enrutar("haz A", { flujos: FL2, sessions: VIVAS, modelo: modelo({ accion: "retomar", proyecto: "alertas_dch", confianza: 0.95,
+    tareas: [{ texto: "haz A", accion: "retomar", proyecto: "alertas_dch" }] }) });
+  assert.equal(una.tareas.length, 0); assert.equal(una.auto, true);
 });

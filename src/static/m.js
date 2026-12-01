@@ -12,7 +12,7 @@ import { renderMarkdown } from "./markdown.js";
 import { CFG } from "./config.js";
 import { prompts, slugHilo } from "./prompts.js";
 import { PERFILES, perfil, sugerirPerfil } from "./perfiles.js";
-import { describir, lanzarOpcion, motorDe, razonJefe } from "./jefe.js";
+import { describir, lanzarOpcion, lanzarTareas, motorDe, razonJefe } from "./jefe.js";
 
 // ---------- utilidades ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -234,11 +234,30 @@ async function jefe(form) {
   btn.disabled = false; form.classList.remove("busy");
   if (!r.ok) { toast(`No se pudo: ${razonJefe(r)}`, 6000); return; }
   if (!r.cli) { toast("Las sesiones con el CLI están desactivadas en el PC (config.cliSessions)", 7000); return; }
-  S.jefe = { texto, ops: [r.decision, ...r.alternativas] };
+  S.jefe = { texto, ops: [r.decision, ...r.alternativas], tareas: r.tareas ?? [] };
   if (!S.jefe.ops.some((o) => o.accion === "suelto")) S.jefe.ops.push({ accion: "suelto", motivo: "", cwd: r.decision.cwd, info: null });
   if (r.auto) { await lanzarJefe(0); return; }
-  toast("", 1);
+  $("#toast").hidden = true;
+  if (S.jefe.tareas.length) { hojaTareas(); return; }
   hojaJefe(r);
+}
+function hojaTareas() {
+  const ts = S.jefe.tareas;
+  abrirHoja(`<h3>${ts.length} tareas</h3><div class="note">Cada una va a su lugar. Revisa y lanza:</div>
+    ${ts.map((t) => { const d = describir(t.decision); return `<div class="item tarea">${ICO.chev}<span>${esc(d.titulo)}<small>${esc(d.detalle)} · «${esc(t.texto.slice(0, 120))}»</small></span></div>`; }).join("")}
+    <button class="btn pri" data-jefe-todas style="width:100%;margin-top:10px">${ICO.play} Lanzar las ${ts.length}</button>
+    <button class="item" data-jefe-una>${ICO.file}<span>Tratarlo como una sola tarea<small>Elegir un solo destino</small></span></button>`);
+}
+async function lanzarTodas() {
+  cerrarHoja(); toast(`Lanzando ${S.jefe.tareas.length} tareas en el PC…`, 60000);
+  const res = await lanzarTareas(post, S.jefe.tareas);
+  const ok = res.filter((x) => x.r.ok), mal = res.filter((x) => !x.r.ok);
+  toast(mal.length ? `${ok.length} lanzadas · ${mal.length} fallaron: ${mal.map((x) => razonJefe(x.r)).join(", ")}` : `${ok.length} lanzadas`, 6000);
+  if (ok.length) { limpiarJefe(); ir(`s=${ok[0].r.session_id}`); }
+}
+function limpiarJefe() {
+  const f = $("#f-jefe"); if (f) f.texto.value = "";
+  try { sessionStorage.removeItem("m-jefe"); } catch {}
 }
 function hojaJefe(r) {
   const op = (o, i) => { const d = describir(o), m = motorDe(S.jefe.texto, o);
@@ -252,12 +271,11 @@ async function lanzarJefe(i) {
   const o = S.jefe?.ops?.[i];
   if (!o) return;
   cerrarHoja();
-  toast(`→ ${describir(o).titulo} · lanzando en el PC…`, 30000);
+  toast(o.accion === "enviar_chat" ? `Escribiendo en ${describir(o).titulo}…` : `→ ${describir(o).titulo} · lanzando en el PC…`, 30000);
   const r = await lanzarOpcion(post, S.jefe.texto, o);
   if (!r.ok) { toast(`No se pudo lanzar: ${razonJefe(r)}`, 7000); return; }
-  const f = $("#f-jefe"); if (f) f.texto.value = "";
-  try { sessionStorage.removeItem("m-jefe"); } catch {}
-  toast(`→ ${describir(r.opcion ?? o).titulo}`, 3500);
+  limpiarJefe();
+  toast(r.enviado ? `Enviado a ${describir(r.opcion ?? o).titulo}` : `→ ${describir(r.opcion ?? o).titulo}`, 3500);
   ir(`s=${r.session_id}`);
 }
 
@@ -640,6 +658,8 @@ document.addEventListener("click", (e) => {
     const p = proyecto(ruta.slug), paso = plano(p.proximos[Number(x.dataset.paso)]);
     nuevaCon(prompts.nuevo(p, slugHilo(paso.split(/[.:(]/)[0]) || "paso", paso), cwdDe(p)); return;
   }
+  if (t("[data-jefe-todas]")) { lanzarTodas(); return; }
+  if (t("[data-jefe-una]")) { hojaJefe({ fuente: "modelo", decision: S.jefe.ops[0] }); return; }
   if ((x = t("[data-jefe-op]"))) { lanzarJefe(Number(x.dataset.jefeOp)); return; }
   if (t("[data-jefe-mano]")) { cerrarHoja(); nuevaCon(S.jefe.texto, S.jefe.ops[0]?.cwd); return; }
   if ((x = t("[data-ir]"))) { ir(x.dataset.ir); return; }

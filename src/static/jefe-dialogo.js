@@ -4,7 +4,7 @@ import { $, esc, toast, CLI_ON } from "./ui.js";
 import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
 import { nuevaConTexto } from "./panel-cli.js";
-import { describir, lanzarOpcion, motorDe, razonJefe } from "./jefe.js";
+import { describir, lanzarOpcion, lanzarTareas, motorDe, razonJefe } from "./jefe.js";
 
 const post = async (url, body = {}) => {
   try {
@@ -34,6 +34,8 @@ function dialogo() {
     form.texto.addEventListener("input", () => { $("#jefe-ops").hidden = true; });
     form.addEventListener("submit", (e) => { e.preventDefault(); preguntar(form); });
     $("#jefe-ops").addEventListener("click", (e) => {
+      if (e.target.closest("[data-todas]")) { lanzarTodas(); return; }
+      if (e.target.closest("[data-una]")) { opciones({ fuente: "modelo", decision: ultimo.ops[0] }); return; }
       const b = e.target.closest("[data-op]");
       if (b) { lanzar(Number(b.dataset.op)); return; }
       if (e.target.closest("[data-mano]")) { d.close(); nuevaConTexto({ prompt: ultimo.texto, cwd: ultimo.ops[0]?.cwd ?? "" }); }
@@ -49,9 +51,37 @@ async function preguntar(form) {
   const r = await post("/api/jefe", { texto });
   btn.disabled = false; btn.innerHTML = `${icon("send")}Ir`;
   if (!r.ok) { toast(`No se pudo: ${razonJefe(r)}`, "alert"); return; }
-  ultimo = { texto, ops: [r.decision, ...r.alternativas] };
+  ultimo = { texto, ops: [r.decision, ...r.alternativas], tareas: r.tareas ?? [] };
   if (!ultimo.ops.some((o) => o.accion === "suelto")) ultimo.ops.push({ accion: "suelto", motivo: "", cwd: r.decision.cwd, info: null });
   if (r.auto) { await lanzar(0); return; }
+  if (ultimo.tareas.length) { tareas(); return; }
+  opciones(r);
+}
+
+function tareas() {
+  const box = $("#jefe-ops");
+  box.innerHTML = `<p class="small"><b>${ultimo.tareas.length} tareas.</b> Cada una va a su lugar:</p>
+    <div class="jefe-lista">${ultimo.tareas.map((t) => { const d = describir(t.decision);
+      return `<div class="jefe-op jefe-tarea"><b>${esc(d.titulo)}</b><span class="muted small">${esc(d.detalle)} · «${esc(t.texto.slice(0, 160))}»</span></div>`; }).join("")}
+      <div class="nueva-acc"><button type="button" class="btn ghost" data-una>Tratarlo como una sola</button><span class="spacer"></span>
+        <button type="button" class="btn primary" data-todas>${icon("send")}Lanzar las ${ultimo.tareas.length}</button></div></div>`;
+  box.hidden = false;
+}
+
+async function lanzarTodas() {
+  toast(`Lanzando ${ultimo.tareas.length} tareas…`, "terminal");
+  const res = await lanzarTareas(post, ultimo.tareas);
+  const ok = res.filter((x) => x.r.ok), mal = res.filter((x) => !x.r.ok);
+  toast(mal.length ? `${ok.length} lanzadas · ${mal.length} fallaron: ${mal.map((x) => razonJefe(x.r)).join(", ")}` : `${ok.length} tareas lanzadas`, mal.length ? "alert" : "check");
+  if (!ok.length) return;
+  dialogo().close();
+  $("#jefe-form").texto.value = ""; $("#jefe-ops").hidden = true;
+  await deps.load();
+  for (let k = 0; k < 10 && !(await deps.openChat(ok[0].r.session_id)); k++) await new Promise((y) => setTimeout(y, 800));
+}
+
+function opciones(r) {
+  const texto = ultimo.texto;
   const box = $("#jefe-ops");
   box.innerHTML = `<p class="small"><b>¿A dónde lo llevo?</b> ${r.fuente === "modelo" ? `No estoy seguro (confianza ${Math.round((r.decision.confianza ?? 0) * 100)} %).` : "El modelo no respondió; estas opciones salen de las palabras del mensaje."}</p>
     <div class="jefe-lista">${ultimo.ops.map((o, i) => { const d = describir(o), m = motorDe(texto, o);
@@ -64,12 +94,12 @@ async function lanzar(i) {
   const o = ultimo?.ops?.[i];
   if (!o) return;
   const d = dialogo();
-  toast(`→ ${describir(o).titulo} · lanzando…`, "terminal");
+  toast(o.accion === "enviar_chat" ? `Escribiendo en ${describir(o).titulo}…` : `→ ${describir(o).titulo} · lanzando…`, "terminal");
   const r = await lanzarOpcion(post, ultimo.texto, o);
   if (!r.ok) { toast(`No se pudo lanzar: ${razonJefe(r)}`, "alert"); return; }
   d.close();
   $("#jefe-form").texto.value = ""; $("#jefe-ops").hidden = true;
-  toast(`→ ${describir(r.opcion ?? o).titulo}`, "check");
+  toast(r.enviado ? `Enviado a ${describir(r.opcion ?? o).titulo}` : `→ ${describir(r.opcion ?? o).titulo}`, "check");
   await deps.load();
   for (let k = 0; k < 10 && !(await deps.openChat(r.session_id)); k++) await new Promise((ok) => setTimeout(ok, 800));
 }

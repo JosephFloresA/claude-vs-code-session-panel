@@ -251,3 +251,4 @@ body.en-chat .toast { bottom: calc(130px + var(--sab)); }
 .jefe .btn { width: 52px; height: 52px; padding: 0; border-radius: 16px; }
 .jefe small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; padding: 0 4px; }
 .jefe.busy textarea { opacity: .6; }
+.sheet .item.tarea { cursor: default; }

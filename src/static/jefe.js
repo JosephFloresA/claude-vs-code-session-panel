@@ -5,13 +5,15 @@ import { prompts } from "./prompts.js";
 import { perfil, sugerirPerfil } from "./perfiles.js";
 
 export const ACCION = {
-  seguir_hilo: "Seguir hilo", hilo_nuevo: "Hilo nuevo", retomar: "Retomar proyecto", proyecto_nuevo: "Proyecto nuevo", suelto: "Chat suelto",
+  enviar_chat: "Enviar a chat abierto", seguir_hilo: "Seguir hilo", hilo_nuevo: "Hilo nuevo", retomar: "Retomar proyecto", proyecto_nuevo: "Proyecto nuevo", suelto: "Chat suelto",
 };
 
 /** { titulo, detalle } para mostrar una opción. */
 export function describir(o) {
   const p = o.info?.slug ?? o.proyecto ?? o.proyecto_nuevo;
   if (o.accion === "suelto") return { titulo: "Chat suelto", detalle: "Sin proyecto" };
+  if (o.accion === "enviar_chat") return { titulo: `Chat abierto · ${o.chat_titulo ?? String(o.chat ?? "").slice(0, 8)}`,
+    detalle: `${o.proyecto ? `${o.proyecto}${o.hilo ? ` · ${o.hilo}` : ""} · ` : ""}le escribo ahí${o.chat_estado === "trabajando" ? " (está trabajando: queda en cola)" : ""}` };
   if (o.accion === "proyecto_nuevo") return { titulo: `Proyecto nuevo · ${p}`, detalle: o.titulo ?? "" };
   if (o.accion === "seguir_hilo") return { titulo: `${p} · ${o.hilo}`, detalle: "Seguir este hilo" };
   if (o.accion === "hilo_nuevo") return { titulo: `${p} · ${o.hilo_nuevo}`, detalle: "Hilo nuevo" };
@@ -21,7 +23,7 @@ export function describir(o) {
 /** Primer mensaje de la sesión: el texto del panel para esa acción + lo que escribiste. */
 export function promptDe(texto, o) {
   const t = String(texto ?? "").trim(), p = o.info;
-  if (o.accion === "suelto" || !p) return t;
+  if (o.accion === "suelto" || o.accion === "enviar_chat" || !p) return t;
   if (o.accion === "seguir_hilo") return `${prompts.hilo(p, { name: o.hilo, file: o.hilo_file ?? `${o.hilo}.md` })}\n\n${t}`;
   if (o.accion === "hilo_nuevo") return prompts.nuevo(p, o.hilo_nuevo, t);
   if (o.accion === "proyecto_nuevo") return `Proyecto ${p.slug} (nuevo). Lee la ficha (${p.ficha_path}), complétala con el objetivo y propón los primeros pasos. Objetivo: ${t}`;
@@ -41,10 +43,18 @@ export function lanzarOpcion(post, texto, o, extra = {}) {
   return post("/api/jefe/lanzar", { texto, opcion, prompt: promptDe(texto, o), model: m.model, effort: m.effort, cwd: o.cwd, ...extra });
 }
 
+/** Varias tareas, una tras otra. → [{ tarea, r }] */
+export async function lanzarTareas(post, tareas) {
+  const out = [];
+  for (const t of tareas) out.push({ tarea: t, r: await lanzarOpcion(post, t.texto, t.decision) });
+  return out;
+}
+
 /** Explicación corta de un fallo. */
 export const RAZON_JEFE = {
   no_text: "escribe un poco más", cli_desactivado: "las sesiones con el CLI están desactivadas en el PC",
   opcion_invalida: "esa opción ya no existe", parametros: "nombre no válido", ya_existe: "ese proyecto ya existe",
   no_existe: "el proyecto no existe", cwd: "la carpeta no existe", red: "sin conexión con el PC",
+  title_mismatch: "VS Code mostraba otra pestaña", no_vscode: "VS Code no quedó al frente en el PC", not_open: "ese chat ya no está abierto",
 };
 export const razonJefe = (r) => RAZON_JEFE[r?.reason] ?? r?.error ?? r?.reason ?? "error";
