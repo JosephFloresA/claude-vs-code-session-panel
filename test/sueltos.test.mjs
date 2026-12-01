@@ -14,6 +14,7 @@ process.env.PANEL_DB = path.join(HOME, "panel.db");
 process.env.PANEL_PROJECTS_GIT = "0";
 process.env.PANEL_SCRIBE = "0";
 process.env.CLAUDE_CONFIG_DIR = HOME;
+process.env.PANEL_ATTACHMENTS_DIR = path.join(HOME, "adjuntos");
 
 const { listFlujos, SUELTOS } = await import("../src/flujos/modelo.mjs");
 const C = await import("../src/flujos/cambios.mjs");
@@ -155,6 +156,8 @@ test("incógnito: borrarRastro quita transcripción, subagentes, debug, file-his
   fs.writeFileSync(path.join(p, `${otro}.jsonl`), "{}\n");
   for (const d of ["debug", "todos", "file-history", "session-env"]) fs.mkdirSync(path.join(HOME, d), { recursive: true });
   fs.writeFileSync(path.join(HOME, "debug", `${sid}.txt`), "x");
+  fs.mkdirSync(path.join(HOME, "adjuntos", sid), { recursive: true });
+  fs.writeFileSync(path.join(HOME, "adjuntos", sid, "captura.png"), "x");
   fs.mkdirSync(path.join(HOME, "file-history", sid));
   fs.mkdirSync(path.join(HOME, "session-env", sid));
   fs.writeFileSync(path.join(HOME, "todos", `${sid}-agent-${sid}.json`), "[]");
@@ -162,7 +165,7 @@ test("incógnito: borrarRastro quita transcripción, subagentes, debug, file-his
   const r = I.borrarRastro(sid);
   assert.equal(r.ok, true);
   for (const f of [path.join(p, `${sid}.jsonl`), path.join(p, sid), path.join(HOME, "debug", `${sid}.txt`), path.join(HOME, "file-history", sid),
-    path.join(HOME, "session-env", sid), path.join(HOME, "todos", `${sid}-agent-${sid}.json`)]) assert.equal(fs.existsSync(f), false, f);
+    path.join(HOME, "session-env", sid), path.join(HOME, "todos", `${sid}-agent-${sid}.json`), path.join(HOME, "adjuntos", sid)]) assert.equal(fs.existsSync(f), false, f);
   assert.equal(fs.existsSync(path.join(p, `${otro}.jsonl`)), true, "no toca otras sesiones");
   const hist = fs.readFileSync(path.join(HOME, "history.jsonl"), "utf8");
   assert.doesNotMatch(hist, /secreto/);

@@ -10,13 +10,13 @@
  *   ~/.claude/projects/<carpeta>/<id>.jsonl y <id>/ (subagentes)   ~/.claude/debug/<id>.txt
  *   ~/.claude/file-history/<id>/   ~/.claude/session-env/<id>/   ~/.claude/todos/<id>*.json
  *   ~/.claude/history.jsonl (las lineas de esa sesion)
- *   panel.db: agent_sessions, agent_session_meta, panel_cli_sesiones, permission_requests
+ *   <adjuntos del panel>/<id>/   panel.db: agent_sessions, agent_session_meta, panel_cli_sesiones, permission_requests
  * Lo que no se puede borrar desde aqui: lo que la conversacion viajo a la API (igual que cualquier chat) y los
  * archivos que el propio chat haya creado o editado en los repos.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { CLAUDE_HOME } from "./config.mjs";
+import { ADJUNTOS, CLAUDE_HOME } from "./config.mjs";
 import { collectSessions, esIncognito, openSessionsDb } from "./core.mjs";
 
 export { esIncognito };
@@ -74,6 +74,7 @@ export function borrarRastro(sessionId, transcript = null) {
   quitar(path.join(CLAUDE_HOME, "file-history", sid), borrados);
   quitar(path.join(CLAUDE_HOME, "session-env", sid), borrados);
   try { for (const f of fs.readdirSync(path.join(CLAUDE_HOME, "todos"))) if (f.toLowerCase().startsWith(sid)) quitar(path.join(CLAUDE_HOME, "todos", f), borrados); } catch { /* sin todos */ }
+  quitar(path.join(ADJUNTOS.dir, sid), borrados);          // adjuntos que el panel le envio
   limpiarHistorial(sid, borrados);
   limpiarDb(sid);
   const pendiente = transcripts.some((f) => fs.existsSync(f));
