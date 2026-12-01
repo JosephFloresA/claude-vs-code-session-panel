@@ -1,6 +1,6 @@
 // Panel de ajustes: apariencia, datos visibles, colores, vistas, avisos y umbrales.
 import { settings, save, FIELDS, BUILTIN_VIEWS, projectColor, resetSettings, exportSettings, importSettings } from "./store.js";
-import { esc, toast } from "./ui.js";
+import { esc, toast, CLI_ON } from "./ui.js";
 import { icon, VIEW_ICON } from "./icons.js";
 
 const TABS = [
@@ -25,6 +25,7 @@ function pane(knownRepos) {
       field("Tablero: agrupar por", "", select("kanban.groupBy", s.kanban.groupBy, [["estado", "Estado"], ["proyecto", "Proyecto"]])),
       field("Tablero: modo foco", "Oculta lo que está en pausa o cerrado", sw("kanban.focus", s.kanban.focus)),
       field("Mostrar archivadas", "", sw("showArchived", s.showArchived)),
+      CLI_ON ? field("Abrir los chats de Proyectos con el CLI", "Retomar proyecto, nuevo hilo, consolidar…: abren una sesión con el CLI de Claude (claude -p) en vez de una pestaña de VS Code. Las dos se ven aquí. Shift+clic sigue copiando.", sw("chatsEnPanel", s.chatsEnPanel)) : "",
       field("Orden manual del tablero", "Olvida lo que reordenaste arrastrando", `<button class="btn" data-do="reset-order">Restablecer</button>`),
     ].join("");
     case "datos": return `<p class="muted">Qué información aparece en la lista, la tabla, el tablero y el detalle.</p>` +

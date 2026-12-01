@@ -5,6 +5,9 @@ import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
 import { openVs } from "./abrir.js";
 import { CFG } from "./config.js";
+import { settings } from "./store.js";
+import { nuevaConTexto } from "./panel-cli.js";
+import { perfil, sugerirPerfil, comoEnVsCode } from "./perfiles.js";
 
 const L = CFG.vscode_label;
 
@@ -17,7 +20,12 @@ export async function copy(text, label, onlyCopy = false) {
   let copied = true;
   try { await navigator.clipboard.writeText(text); } catch { copied = false; }
   if (onlyCopy) { if (copied) toast(`${label}: copiado.`); else window.prompt("Copia este prompt:", text); return; }
-  openVs(`vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(text)}`, `${label}: enviado en ${L}.`, { send: true });
+  // Preferencia: chats nuevos como sesión del panel (se confirma la carpeta en el diálogo «Nueva»).
+  if (CFG.sesiones_cli && settings.chatsEnPanel) { nuevaConTexto({ prompt: text }); return; }
+  // En VS Code el panel no puede fijar el modelo: dice cuál conviene para que lo pongas al empezar.
+  const p = perfil(sugerirPerfil(text).id);
+  const tip = p.id === "general" ? "" : ` Sugerido para esta tarea: ${comoEnVsCode(p)}.`;
+  openVs(`vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(text)}`, `${label}: enviado en ${L}.${tip}`, { send: true });
 }
 
 const usTxt = (p) => ((p.historias ?? []).length ? ` Historias de usuario vinculadas: ${p.historias.map((h) => `AB#${h.id}`).join(", ")}.` : "");

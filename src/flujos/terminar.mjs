@@ -1,7 +1,8 @@
 /**
  * «Terminar sesion»: la persona da por terminada una conversacion desde el panel.
  * Orden (decidido por el usuario el 2026-11-27): PRIMERO se cierra, despues se guarda.
- *   1. cerrar — cierra la pestaña en VS Code (cerrar_pestana.ps1, UI Automation) y archiva la sesion en el panel.
+ *   1. cerrar — cierra la pestaña en VS Code (cerrar_pestana.ps1, UI Automation) o, si la sesion es del panel,
+ *               cierra su proceso y la suelta (agente.mjs); despues la archiva en el panel.
  *               Es inmediato; lo que sigue sale de la transcripcion, que queda en disco.
  *   2. guardar, segun la sesion:
  *        modo "hilo"   (tiene proyecto + hilo): el escribano resume lo pendiente en hilos/<hilo>.md y luego integra
@@ -14,6 +15,8 @@
  */
 import { collectSessions, setSessionMeta } from "../core.mjs";
 import { closeSession } from "../teclado.mjs";
+import { CLI_SESIONES } from "../config.mjs";
+import { gestor } from "../agente.mjs";
 import { listFlujos } from "./modelo.mjs";
 import { asignaciones } from "./sugerir.mjs";
 import { consolidarFicha, estadoSesion, forceSesion, refrescar } from "./escriba.mjs";
@@ -27,7 +30,7 @@ function resolver(sid) {
   const s = sessions.find((x) => x.session_id === sid);
   if (!s) return { error: "not_found" };
   const live = !!s.pid && s.entrypoint === "claude-vscode";
-  const base = { s, live, transcript: s.transcript_path ?? null };
+  const base = { s, live, panel: CLI_SESIONES.on && gestor.esPropia(sid), transcript: s.transcript_path ?? null };
   const flujos = listFlujos(sessions);
   const a = asignaciones(sessions, flujos)[sid];
   if (!a?.project) return { ...base, modo: "cerrar", project: null, hilo: null };
@@ -61,7 +64,10 @@ const fallaFicha = (f) => `la ficha no se actualizó (${f.reason}${f.error ? `: 
 async function correr(job) {
   try {
     if (job.cerrar) {
-      if (job.live) {
+      if (job.panel) {
+        job.paso = "cerrar"; job.detalle = "cerrando la sesión del panel";
+        job.cerrar_result = gestor.soltar(job.sid);
+      } else if (job.live) {
         job.paso = "cerrar"; job.detalle = "cerrando la pestaña en VS Code";
         job.cerrar_result = await closeSession(job.sid);
       }
@@ -96,7 +102,7 @@ export function terminar(sid, { cerrar = true } = {}) {
   if (r.error) return { ok: false, reason: r.error };
   if (r.modo === "cerrar" && !cerrar) return { ok: false, reason: "sin_proyecto" };
   const job = { sid, modo: r.modo, project: r.project, hilo: r.hilo, hiloFile: r.hiloFile ?? null, transcript: r.transcript,
-    live: r.live, cerrar: !!cerrar, paso: "inicio", detalle: null, inicio: new Date().toISOString(), fin: null, error: null };
+    live: r.live, panel: r.panel, cerrar: !!cerrar, paso: "inicio", detalle: null, inicio: new Date().toISOString(), fin: null, error: null };
   jobs.set(sid, job);
   correr(job);
   return { ok: true, ...job };

@@ -33,7 +33,9 @@ function paint() {
   const btn = $("#btn-perm");
   if (btn) {
     btn.classList.toggle("on", n > 0);
-    btn.innerHTML = `${icon(n ? "shieldCheck" : "shield")}${n ? "Aprobar aquí" : "Sin pendientes"}${n ? ` <span class="perm-n">${n}</span>` : ""}`;
+    // Sin pendientes: solo el ícono (la barra de arriba no da para más; el título lo explica).
+    btn.innerHTML = n ? `${icon("shieldCheck")}<span class="lbl">Aprobar aquí</span> <span class="perm-n">${n}</span>` : icon("shield");
+    btn.classList.toggle("icon", !n);
     btn.title = n
       ? `${n} permiso(s) esperando tu decisión (deducidos del transcript). Clic para mostrar/ocultar.`
       : "No hay permisos pendientes.";
@@ -66,8 +68,10 @@ function item(r) {
   const s = sessionsById.get(r.session_id);
   const body = detailHtml(r);
   const isOpen = openDet.has(r.session_id);
+  const panel = r.motor === "panel";
   const actions = r.manual
-    ? `<a class="btn" href="${esc(r.open_url)}" data-perm-open>${icon("external")}Elegir en VS Code</a>`
+    ? (panel ? `<a class="btn" href="#" data-goto="${esc(r.session_id)}">${icon("terminal")}Responder aquí</a>`
+      : `<a class="btn" href="${esc(r.open_url)}" data-perm-open>${icon("external")}Elegir en VS Code</a>`)
     : `<button class="btn" data-perm-one="deny" data-sid="${esc(r.session_id)}">${icon("x")}Rechazar</button>
        <button class="btn primary" data-perm-one="allow" data-sid="${esc(r.session_id)}">${icon("check")}Aprobar</button>`;
   return `<li class="preq ${r.risky ? "risky" : ""}" data-pid="${esc(r.session_id)}">
@@ -75,7 +79,7 @@ function item(r) {
       <span class="ptool">${icon(r.tool === "Bash" || r.tool === "PowerShell" ? "terminal" : r.kind === "edit" ? "pencil" : "sparkles", { size: 14 })}${esc(KIND[r.kind] ?? r.tool ?? "Permiso")}</span>
       <div class="pbody">
         <div class="psum" title="${esc(r.summary)}">${esc(r.summary)}</div>
-        <div class="pmeta">${s ? `<a href="${esc(r.open_url)}" data-perm-open>${esc(r.title)}</a>` : `<span>${esc(r.title)}</span>`}
+        <div class="pmeta">${panel ? `<a href="#" data-goto="${esc(r.session_id)}">${esc(r.title)}</a> <span class="pill panelpill">CLI</span>` : s ? `<a href="${esc(r.open_url)}" data-perm-open>${esc(r.title)}</a>` : `<span>${esc(r.title)}</span>`}
           ${r.workspace ? `<span class="muted">· ${esc(r.workspace)}</span>` : ""}
           ${r.risky ? `<span class="pill conflict">${icon("alert", { size: 12 })}${esc(r.risk_reason)}</span>` : ""}
           ${r.manual ? `<span class="pill">preferencia · tú eliges</span>` : ""}</div>
@@ -92,7 +96,8 @@ async function decideOne(sid, decision) {
   const r = pend.find((x) => x.session_id === sid);
   if (!r) return;
   if (r.risky && decision === "allow" && !confirm(`Pedido riesgoso (${r.risk_reason}):\n\n${r.summary}\n\n¿Aprobarlo igual?`)) return;
-  openVs(r.open_url);                         // trae al frente su pestaña en VS Code
+  if (r.motor === "otro") { toast("Esa sesión la maneja otro proceso (terminal u otra instancia del panel): respóndela ahí", "alert"); return; }
+  if (r.motor !== "panel") openVs(r.open_url);   // trae al frente su pestaña en VS Code (las del panel no tienen)
   toast(`${decision === "allow" ? "Aprobando" : "Rechazando"}: ${r.title}…`, "external");
   const res = await post(`/api/sesiones/${sid}/responder`, { keys: decision === "allow" ? ["1"] : ["2"] });
   toast(res.ok ? `${decision === "allow" ? "Aprobado" : "Rechazado"}: ${r.title}` : `No se pudo (${res.reason}) en ${r.title}: resuélvelo en VS Code`, res.ok ? (decision === "allow" ? "check" : "x") : "alert");
@@ -107,8 +112,10 @@ async function decideBulk(decision) {
   if (!confirm(`${decision === "allow" ? "Aprobar" : "Rechazar"} ${target.length} permiso(s):\n\n${list}\n\nSe hará uno por uno, trayendo su pestaña al frente.`)) return;
   let ok = 0;
   for (const r of target) {
-    openVs(r.open_url);                       // activar su pestaña
-    await sleep(1400);                                // dar tiempo a que VS Code la muestre
+    if (r.motor !== "panel") {
+      openVs(r.open_url);                     // activar su pestaña
+      await sleep(1400);                              // dar tiempo a que VS Code la muestre
+    }
     const res = await post(`/api/sesiones/${r.session_id}/responder`, { keys: decision === "allow" ? ["1"] : ["2"] });
     if (res.ok) { ok++; toast(`${decision === "allow" ? "Aprobado" : "Rechazado"}: ${r.title}`, decision === "allow" ? "check" : "x"); }
     else toast(`Falló ${r.title} (${res.reason})`, "alert");

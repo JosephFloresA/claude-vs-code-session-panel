@@ -11,6 +11,7 @@
  *   rutas/panel.mjs       HTML, estaticos, /ver, /health, /api/config
  *   rutas/sesiones.mjs    sesiones, actividad, busqueda, git, permisos, teclado
  *   rutas/flujos.mjs      pseudoproyectos, escribano, historial, abrir chats
+ *   agente.mjs, motor.mjs sesiones del panel: claude -p manejado sin VS Code (config.cliSessions)
  *   teclado.mjs           enviar/aprobar en pestanas abiertas + auto-aceptar (solo perfil real)
  *   flujos/               modelo (lectura) · cambios (escrituras) · historial (git) · escriba · abrir
  *   core.mjs, actividad.mjs, buscar.mjs, git.mjs, hoy.mjs, permisos.mjs   nucleo de sesiones
@@ -23,12 +24,14 @@
  * Normalmente se levanta con scripts/panel.ps1.
  */
 import http from "node:http";
-import { CONFIG_FILE, ESCRIBA, PROFILE, PORT, FLUJOS_DIR, VERSION, WORKSPACE_ROOTS, ADO_ORG } from "./config.mjs";import { openSessionsDb } from "./core.mjs";
+import { CLI_SESIONES, CONFIG_FILE, ESCRIBA, PROFILE, PORT, FLUJOS_DIR, VERSION, WORKSPACE_ROOTS, ADO_ORG } from "./config.mjs";
+import { openSessionsDb } from "./core.mjs";
 import { setMode } from "./permisos.mjs";
 import { createRouter, createToken, send } from "./http/base.mjs";
 import * as rutasPanel from "./rutas/panel.mjs";
 import * as rutasSesiones from "./rutas/sesiones.mjs";
 import * as rutasFlujos from "./rutas/flujos.mjs";
+import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
 import { startEscriba } from "./flujos/escriba.mjs";
 import { startHistorial } from "./flujos/historial.mjs";
@@ -60,7 +63,7 @@ server.on("error", (e) => {
 });
 
 // Apagado limpio: deja de aceptar conexiones y sale (la tarea programada o panel.ps1 lo vuelven a levantar).
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { gestor.cerrarTodo(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
 process.on("unhandledRejection", (e) => console.error(`[${new Date().toISOString()}] promesa rechazada sin manejar:`, e));
 
 server.listen(PORT, "127.0.0.1", () => {
@@ -70,4 +73,10 @@ server.listen(PORT, "127.0.0.1", () => {
   startHistorial();    // flujos/ en git: commit por cambio + barrido de ediciones externas cada minuto
   startEscriba();      // mantiene hilos/*.md desde las transcripciones
   startAutoAccept();   // solo perfil real
+  // Sesiones del panel: el protocolo de claude -p no es una API publica; avisar si el CLI no es el probado.
+  if (CLI_SESIONES.on) versionCli().then((v) => {
+    if (!v) console.warn("  sesiones del panel: no se pudo leer la version del CLI de Claude");
+    else if (v !== CLI_SESIONES.probado) console.warn(`  sesiones del panel: CLI ${v}, probado con ${CLI_SESIONES.probado}; revisa test/agente.test.mjs y una sesion real`);
+    else console.log(`  sesiones del panel: CLI ${v} (probado)`);
+  });
 });

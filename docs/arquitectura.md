@@ -51,10 +51,49 @@ flowchart LR
 | `git.mjs` | `git status` por repo y estado de PR (ADO con `az`, GitHub con `gh`), todo en caché y en segundo plano. |
 | `integrations/cli.mjs` | Lanza `az` y `gh` sin shell. |
 | `actividad.mjs`, `buscar.mjs`, `hoy.mjs` | Actividad reciente, búsqueda de texto completo, resumen del día. |
+| `escalamiento.mjs` | Tarea verificable: corre un comando de verificación al terminar cada turno de una sesión CLI y, si falla, sube un peldaño (esfuerzo, después modelo) y le pasa la salida a Claude. |
+| `costos.mjs` | Caché por sesión (vigente, por vencer, cuánto cuesta volver y cada mensaje) y análisis del mes (`/api/costos`). Supuestos medidos: caché de 1 h, ~10 llamadas por mensaje, costo de una llamada ≈ 2× su lectura de caché. |
 | `permisos.mjs`, `teclado.mjs`, `*.ps1` | Aprobar, enviar y cerrar pestañas con UI Automation; una sola cola para no pelear por el foco. |
 | `flujos/` | Proyectos: `modelo` (lectura), `cambios` (escrituras), `historial` (git), `escriba` (resúmenes con `claude -p`), `sugerir`, `abrir`, `terminar`, `ado`. |
 | `http/base.mjs`, `rutas/*.mjs` | Enrutador mínimo, cuerpo con límite, token en los POST; rutas agrupadas por área. |
 | `static/`, `dashboard.html` | Front sin build. |
+
+## Sesiones del panel (`agente.mjs`, `motor.mjs`)
+
+Cada sesión tiene un **dueño**: VS Code (pestaña, UI Automation en `teclado.mjs`) o el panel (`claude -p`, sin
+ventana). Las rutas de siempre (`enviar`, `responder`, `cerrar`, `pendiente`, `/api/pendientes`) miran el dueño y
+derivan; `motor.mjs` traduce el estado del gestor al formato de `/api/sesiones`, así el front usa los mismos
+componentes. Interruptor: `cliSessions.enabled` en `config.json` (apagado, todo funciona como antes).
+
+| Acción | Mensaje del protocolo (stream-json) |
+|---|---|
+| Mandar un mensaje | stdin `{type:"user", message:{role:"user", content}}` |
+| Pedido de permiso | stdout `control_request` `can_use_tool` → stdin `control_response` `{behavior:"allow", updatedInput}` o `{behavior:"deny", message}` |
+| Pregunta (AskUserQuestion) | el mismo permiso; se aprueba con `updatedInput.answers = { "<pregunta>": "<etiqueta>" }` |
+| Aprobar un plan | permiso de `ExitPlanMode` |
+| No volver a preguntar | allow + `updatedPermissions` (sugerencias del CLI con destino `session`); se guardan y se repasan con `--allowedTools` al retomar |
+| Interrumpir | `control_request` `{subtype:"interrupt"}`; el turno cierra con `error_during_execution` y la sesión sigue |
+| Modelo / modo | `control_request` `set_model` / `set_permission_mode` (probados en vivo) |
+
+Ciclo de vida:
+
+- **Nueva**: el panel elige el id (`--session-id`), la registra en `panel.db` (`panel_cli_sesiones`) y lanza el CLI.
+- **Dormida**: sin turno ni permisos por `cliSessions.idleMinutes` (15), se cierra la entrada y el CLI termina. El
+  próximo mensaje la relanza con `--resume` (mismo modelo, modo y reglas). Reiniciar el panel equivale a dormirlas.
+- **Pasar a CLI**: cierra la pestaña de VS Code (`cerrar_pestana.ps1`), espera a que su proceso termine y la
+  registra con la carpeta de su transcripción. No lanza nada hasta el próximo mensaje.
+- **Pasar a VS Code**: el panel cierra su proceso y la borra del registro; el navegador abre `vscode://…open?session=`.
+- **Terminar**: igual que en VS Code, pero el primer paso suelta la sesión del panel.
+- **Un solo dueño**: dos procesos sobre la misma sesión parten su transcripción. Si aparece también en VS Code, la
+  fila muestra «dos dueños». Una sesión viva en otro proceso (terminal u otra instancia del panel) se marca «otro
+  proceso» y el panel no intenta responderla (abrir su enlace daría una pestaña vacía).
+
+Las sesiones del CLI aparecen en `~/.claude/sessions` con `entrypoint: "sdk-cli"`: los choques las ven igual.
+Lo que no se recupera respecto de VS Code: diagnósticos del editor (`--ide` no conecta en modo `-p`, probado con
+2.1.287), selección, diffs en el editor y rebobinar. Para eso está «Pasar a VS Code».
+
+El protocolo no es una API pública documentada: todo lo que depende de su forma vive en `agente.mjs`, lo cubre
+`test/agente.test.mjs` (CLI falso en `test/fixtures/`) y el panel avisa al arrancar si el CLI no es la versión probada.
 
 ## Estados de una sesión
 

@@ -5,6 +5,8 @@ import { esc, toast } from "./ui.js";
 import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
 import { CFG } from "./config.js";
+import { openVs } from "./abrir.js";
+import { nuevaConTexto } from "./panel-cli.js";
 
 let DATA = null, loading = false, lastAt = 0;
 const post = (url, body) => fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-monitor-token": TOKEN },
@@ -113,10 +115,13 @@ const enCurso = new Set();
  * ficha; sin hilo (sesión principal), la conversación va directo a la ficha; sin proyecto, solo se cierra.
  * cerrar=false: solo guarda.
  */
-export async function terminarSesion(r, { cerrar = true } = {}) {
+export async function terminarSesion(r, { cerrar = true, seguir = null } = {}) {
   if (enCurso.has(r.session_id)) { toast("Ya se está terminando esta sesión", "rotate"); return; }
   if (!DATA) await refresh(true);
   const a = DATA?.asignaciones?.[r.session_id] ?? {};
+  // «Seguir desde la ficha» necesita un proyecto: es de donde sale el mensaje de la sesión nueva.
+  if (seguir && !a.project) { toast("Para seguir desde la ficha, asigna primero la sesión a un proyecto", "layers"); dialogo(r); return; }
+  const donde = seguir === "cli" ? "con el CLI de Claude" : "en una pestaña nueva de VS Code";
   const live = !!r.pid && r.entrypoint === "claude-vscode";
   if (!a.project && !cerrar) { toast("Sin proyecto no hay dónde guardarla: asígnala primero", "layers"); dialogo(r); return; }
   const proy = a.title ?? a.project;
@@ -125,6 +130,7 @@ export async function terminarSesion(r, { cerrar = true } = {}) {
     a.project && a.hilo ? `Después, el escribano guarda lo pendiente en el hilo «${a.hilo}» y actualiza la ficha de «${proy}» (unos 2 a 4 min, en segundo plano).` : null,
     a.project && !a.hilo ? `Después, el escribano integra lo reciente de la conversación en la ficha de «${proy}» (unos 2 min, en segundo plano).` : null,
     !a.project ? "No tiene proyecto: no se guarda en ninguna ficha (la transcripción queda disponible)." : null,
+    seguir ? `Al terminar de guardar, abre una sesión nueva ${donde} que parte del ${a.hilo ? `hilo «${a.hilo}»` : "estado de la ficha"} (contexto chico: unos US$ 0,50 en vez de reescribir la caché).` : null,
   ].filter(Boolean).map((t, i) => `${i + 1}. ${t}`);
   const aviso = r.state === "trabajando" ? "\n\n⚠ Claude todavía está trabajando en esta sesión: si la cierras, se corta." : "";
   if (!window.confirm(`¿Terminar «${r.title}»?\n\n${pasos.join("\n")}${aviso}`)) return;
@@ -154,7 +160,21 @@ export async function terminarSesion(r, { cerrar = true } = {}) {
     const ficha = st.ficha_result?.result === "sin_cambios" ? "la ficha no necesitaba cambios" : "ficha actualizada";
     const guardado = st.modo === "hilo" ? `hilo «${st.hilo}» guardado y ${ficha}` : st.modo === "ficha" ? `conversación integrada: ${ficha}` : "sin proyecto: no se guardó en ninguna ficha";
     toast(`${cierre ? `${cierre}; ` : ""}${guardado}.`, cierre.startsWith("Pestaña NO") ? "alert" : "check");
+    if (seguir) abrirSiguiente(st, r, seguir);
   } finally { enCurso.delete(r.session_id); refresh(true); }
+}
+
+/** Mensaje de la sesión nueva tras «Seguir desde la ficha»: el del hilo, o retomar el proyecto si no tiene hilo. */
+export function promptSiguiente(st) {
+  const sep = String(CFG.flujos_dir ?? "").includes("\\") ? "\\" : "/";
+  const ficha = `${CFG.flujos_dir}${sep}${st.project}${sep}ficha.md`;
+  if (st.modo === "hilo" && st.hilo) return `Proyecto ${st.project}, sigo el hilo ${st.hilo}. Lee la ficha (${ficha}) y hilos/${st.hiloFile ?? `${st.hilo}.md`}. Vengo de una sesión anterior que se cerró para no reescribir su caché: retoma desde lo que dicen la ficha y el hilo.`;
+  return `Proyecto ${st.project}. Lee la ficha (${ficha}) y dime en qué estamos y qué sigue.`;
+}
+function abrirSiguiente(st, r, seguir) {
+  const prompt = promptSiguiente(st);
+  if (seguir === "cli") nuevaConTexto({ prompt, cwd: r.cwd ?? "" });
+  else openVs(`vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(prompt)}`, "Sesión nueva abierta en VS Code desde la ficha", { send: true });
 }
 
 document.addEventListener("click", async (e) => {

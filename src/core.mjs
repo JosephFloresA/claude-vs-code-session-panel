@@ -338,6 +338,21 @@ export function readLiveRegistry() {
   return out;
 }
 
+/** Procesos vivos que tienen abierta una sesion (puede haber mas de uno: VS Code y el panel a la vez). */
+export function procesosDeSesion(sessionId) {
+  const dir = path.join(CLAUDE_HOME, "sessions");
+  const out = [];
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)); } catch { return out; }
+  for (const f of files) {
+    try {
+      const o = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+      if (o.sessionId === sessionId && pidAlive(o.pid)) out.push({ pid: o.pid, entrypoint: o.entrypoint ?? null });
+    } catch { /* archivo a medio escribir */ }
+  }
+  return out;
+}
+
 function projectSlug(cwd) {
   return path.resolve(cwd).replace(/[^A-Za-z0-9]/g, "-");
 }
@@ -533,6 +548,7 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
       work_items: ADO_ORG ? (tr?.work_items ?? []).map((n) => ({ id: n, url: `${ADO_ORG}/_workitems/edit/${n}` })) : [],
       prs: tr?.prs ?? [],
       context_pct: tr?.context_pct ?? null,
+      context_tokens: tr?.context_tokens ?? null,
       todos: tr?.todos ?? [],
       last_action: tr?.last_action ?? null,
       conflicts: [],
@@ -874,8 +890,15 @@ export function pendingRequest(sessionId) {
   const pend = lastUse.uses.filter((c) => !resolved.has(c.id));
   if (!pend.length) return null;                 // ya respondidas: no hay permiso en espera
 
-  const c = pend[0];                              // el diálogo pregunta de a una herramienta
-  const base = { id: c.id, tool: c.name, at: lastUse.at, label: actionLabel(c) };
+  return clasificarPedido(pend[0], lastUse.at);   // el diálogo pregunta de a una herramienta
+}
+
+/**
+ * Clasifica un uso de herramienta que espera decisión (command | edit | plan | choice | tool), con el mismo formato
+ * que pendingRequest. Lo usan tambien las sesiones del panel (agente.mjs), cuyo pedido llega por el protocolo.
+ */
+export function clasificarPedido(c, at = null) {
+  const base = { id: c.id, tool: c.name, at, label: actionLabel(c) };
 
   if (c.name === "AskUserQuestion") {
     const questions = (c.input?.questions ?? []).map((q) => ({
