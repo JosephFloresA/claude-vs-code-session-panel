@@ -228,7 +228,19 @@ Arriba del Jefe hay dos modos: **Derivar** (lo de arriba: una decisión barata p
 - Hace acciones: aprobar o rechazar permisos, escribir en un chat, archivar, marcar hilos, terminar. Antes te dice qué va a hacer y te pregunta; además, cada orden que cambia algo pasa por el permiso normal del panel.
 - Cuando lanza o escribe en un chat, deja un enlace «Abrir chat» que te lleva a esa conversación (en el PC y en el celular).
 
-«Conversación nueva» archiva la conversación actual con Jarvis y el próximo mensaje empieza de cero (conviene cuando la conversación se alarga: cada mensaje relee su contexto). La voz llega más adelante.
+«Conversación nueva» archiva la conversación actual con Jarvis y el próximo mensaje empieza de cero (conviene cuando la conversación se alarga: cada mensaje relee su contexto).
+
+### Hablarle a Jarvis (PC)
+
+En el PC, con Chrome o Edge, a Jarvis se le habla:
+
+- **Pulsar para hablar:** el micrófono de la barra de arriba, o `Alt+J` desde cualquier parte del panel. Dices lo que quieres y Jarvis contesta en voz alta, en una o dos frases. `Esc` lo calla.
+- **Manos libres:** clic derecho en el micrófono, o la casilla en el Jefe › Jarvis. El panel escucha siempre y atiende solo lo que empieza con «Jarvis…» («Jarvis, ¿qué me espera?»). Si dices solo «Jarvis», espera la orden unos segundos.
+- **Permisos y preguntas por voz:** cuando Jarvis pide permiso para una acción, te lo dice y puedes contestar «sí» o «no». Si te pregunta con opciones, las lee con su número: di «la segunda» o el nombre de la opción. Si no te entiende, vuelve a preguntar; nunca adivina. Las preguntas con varias partes se responden en la pantalla.
+- Abajo a la derecha aparece una burbuja con lo que oyó, lo que responde Jarvis y botones para abrir el chat o la conversación.
+- «Leer sus respuestas en voz alta» se puede apagar en el Jefe › Jarvis.
+
+El dictado lo hace el navegador: Chrome manda el audio a Google y Edge a Microsoft, así que necesita internet. En el celular no funciona, porque el navegador solo permite el micrófono en `http://127.0.0.1` o con HTTPS; ahí usa el micrófono del teclado.
 
 ## Desde el celular (Wi-Fi de casa)
 
@@ -280,6 +292,7 @@ No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel s
 | `f` | Modo lectura (conversación a pantalla completa) |
 | `g` | Cambiar de vista |
 | `h` | Día |
+| `Alt+J` | Hablarle a Jarvis (`Esc` lo calla) |
 | `/` | Buscar |
 | `x` | Seleccionar para acciones en lote |
 | `v` · `p` · `a` · `n` · `r` | Vista · fijar · archivar · nota · renombrar |
@@ -294,6 +307,7 @@ No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel s
 - Lee las conversaciones que Claude Code ya guarda en tu carpeta `~/.claude`. No las envía a ningún lado.
 - **No lo compartas como servidor** ni lo expongas en la red: vería todas tus conversaciones. Cada persona instala el
   suyo.
+- La voz de Jarvis usa el dictado del navegador: el audio va al servicio de Google (Chrome) o Microsoft (Edge).
 - El escribano usa tu propia cuenta de Claude (el mismo `claude` que usa VS Code).
 
 ## Si algo no funciona

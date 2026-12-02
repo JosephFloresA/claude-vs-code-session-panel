@@ -17,6 +17,7 @@ import { initVscode } from "./vscode.js";
 import { initIncognito } from "./incognito.js";
 import { initPanelCli, accionPanel, enviarPanel, responderPanel, seguirEnVivo } from "./panel-cli.js";
 import { initJefe } from "./jefe-dialogo.js";
+import { initVoz } from "./voz-pc.js";
 import { esPanel, esOtro, AVISO_OTRO } from "./ui.js";
 
 const state = {
@@ -471,6 +472,7 @@ initVscode();
 initIncognito();
 initPanelCli({ current: () => current(), load: () => load(), openChat: (id) => ctx.openChat(id), rows: () => state.data?.sessions ?? [] });
 initJefe({ load: () => load(), openChat: (id) => ctx.openChat(id) });
+initVoz({ load: () => load(), openChat: (id) => ctx.openChat(id) });
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });
   if (settings.notify.enabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();

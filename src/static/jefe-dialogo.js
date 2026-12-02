@@ -6,6 +6,7 @@ import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
 import { nuevaConTexto } from "./panel-cli.js";
 import { describir, lanzarOpcion, lanzarTareas, motorDe, razonJefe } from "./jefe.js";
+import { VOZ_OK, escucharUna, leerEnVoz, manosLibres, setLeerEnVoz, setManosLibres } from "./voz-pc.js";
 
 const post = async (url, body = {}) => {
   try {
@@ -29,6 +30,10 @@ function pintarModo() {
   f.texto.placeholder = MODOS[m].ph;
   $("#jefe-ayuda").textContent = MODOS[m].ayuda;
   $("#jarvis-nuevo").hidden = m !== "jarvis";
+  const v = $("#jarvis-voz");
+  v.hidden = m !== "jarvis" || !VOZ_OK;
+  v.querySelector("[name=leer]").checked = leerEnVoz();
+  v.querySelector("[name=manos]").checked = manosLibres();
   $("#jefe-ops").hidden = true;
 }
 
@@ -42,6 +47,11 @@ function dialogo() {
         <textarea class="input" name="texto" rows="4" required></textarea>
         <div id="jefe-ops" hidden></div>
         <p class="muted small" id="jefe-ayuda"></p>
+        <div class="jarvis-voz" id="jarvis-voz" hidden>
+          <button class="btn" type="button" data-hablar title="Alt+J, desde cualquier parte del panel">${icon("mic")}Hablarle</button>
+          <label><input type="checkbox" name="leer"> Leer sus respuestas en voz alta</label>
+          <label title="Escucha siempre y atiende lo que empieza con «Jarvis…»"><input type="checkbox" name="manos"> Manos libres («Jarvis, …»)</label>
+        </div>
         <div class="nueva-acc"><button class="btn ghost" type="button" id="jarvis-nuevo" hidden title="Archiva la conversación actual con Jarvis; el próximo mensaje empieza de cero">Conversación nueva</button><span class="spacer"></span><button class="btn" type="button" data-dclose>Cancelar</button><button class="btn primary" type="submit">${icon("send")}Ir</button></div>
       </form></dialog>`);
     d = $("#dlg-jefe");
@@ -54,6 +64,10 @@ function dialogo() {
       try { localStorage.setItem("jefe:modo", b.dataset.modo); } catch { /* sin almacenamiento */ }
       pintarModo(); form.texto.focus();
     }));
+    const v = $("#jarvis-voz");
+    v.querySelector("[data-hablar]").addEventListener("click", () => { d.close(); escucharUna(); });
+    v.querySelector("[name=leer]").addEventListener("change", (e) => setLeerEnVoz(e.target.checked));
+    v.querySelector("[name=manos]").addEventListener("change", (e) => setManosLibres(e.target.checked));
     $("#jarvis-nuevo").addEventListener("click", async () => {
       if (!confirm("¿Empezar una conversación nueva con Jarvis? La anterior queda archivada.")) return;
       const r = await post("/api/jarvis/nuevo");
