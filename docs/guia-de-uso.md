@@ -238,7 +238,7 @@ En el PC, con Chrome o Edge, a Jarvis se le habla:
 - **Manos libres:** clic derecho en el micrófono, o la casilla en el Jefe › Jarvis. El panel escucha siempre y atiende solo lo que empieza con «Jarvis…» («Jarvis, ¿qué me espera?»). Si dices solo «Jarvis», espera la orden unos segundos.
 - **Permisos y preguntas por voz:** cuando Jarvis pide permiso para una acción, te lo dice y puedes contestar «sí» o «no». Si te pregunta con opciones, las lee con su número: di «la segunda» o el nombre de la opción. Si no te entiende, vuelve a preguntar; nunca adivina. Las preguntas con varias partes se responden en la pantalla.
 - Abajo a la derecha aparece una burbuja con lo que oyó, lo que responde Jarvis y botones para abrir el chat o la conversación.
-- «Leer sus respuestas en voz alta» se puede apagar en el Jefe › Jarvis.
+- «Leer sus respuestas en voz alta» y la **velocidad** de la voz (0,8× a 2×) se ajustan en el Jefe › Jarvis.
 
 El dictado lo hace el navegador: Chrome manda el audio a Google y Edge a Microsoft, así que necesita internet. En el celular no funciona, porque el navegador solo permite el micrófono en `http://127.0.0.1` o con HTTPS; ahí usa el micrófono del teclado.
 

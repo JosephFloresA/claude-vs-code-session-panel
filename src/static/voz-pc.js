@@ -17,6 +17,8 @@ const pref = (k, def) => { try { const v = localStorage.getItem(`voz:${k}`); ret
 const guardarPref = (k, v) => { try { localStorage.setItem(`voz:${k}`, v ? "1" : "0"); } catch { /* sin almacenamiento */ } };
 export const leerEnVoz = () => pref("leer", true);
 export const manosLibres = () => pref("manos", false);
+export const velocidad = () => { try { const n = Number(localStorage.getItem("voz:velocidad")); return n >= 0.5 && n <= 3 ? n : 1.1; } catch { return 1.1; } };
+export const setVelocidad = (n) => { try { localStorage.setItem("voz:velocidad", String(n)); } catch { /* sin almacenamiento */ } };
 
 const post = async (url, body = {}) => {
   try {
@@ -183,7 +185,7 @@ function hablar(texto, luego, faseDurante = "hablando") {
   const u = new SpeechSynthesisUtterance(texto);
   voz ??= elegirVoz();
   if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = "es-CL";
-  u.rate = 1.05;
+  u.rate = velocidad();
   let hecho = false;
   const fin = () => {
     if (hecho) return; hecho = true;

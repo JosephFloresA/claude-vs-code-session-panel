@@ -986,7 +986,8 @@ button.pj-ovhead:hover { color: var(--text-2); }
 /* Voz de Jarvis (voz-pc.js) */
 .jarvis-voz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .jarvis-voz label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
-.jarvis-voz input[type=checkbox] { width: auto; height: auto; margin: 0; }
+.jarvis-voz input[type=checkbox], .jarvis-voz input[type=range] { width: auto; height: auto; margin: 0; }
+.jarvis-voz input[type=range] { width: 110px; accent-color: var(--accent); }
 #btn-voz.on { color: var(--violet); border-color: var(--violet); }
 #btn-voz.vivo { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); animation: voz-pulso 1.2s var(--ease) infinite; }
 .voz { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(380px, calc(100vw - 32px)); padding: 10px 12px;

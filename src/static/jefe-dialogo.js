@@ -6,7 +6,7 @@ import { icon } from "./icons.js";
 import { TOKEN } from "./perms.js";
 import { nuevaConTexto } from "./panel-cli.js";
 import { describir, lanzarOpcion, lanzarTareas, motorDe, razonJefe } from "./jefe.js";
-import { VOZ_OK, escucharUna, leerEnVoz, manosLibres, setLeerEnVoz, setManosLibres } from "./voz-pc.js";
+import { VOZ_OK, escucharUna, leerEnVoz, manosLibres, setLeerEnVoz, setManosLibres, velocidad, setVelocidad } from "./voz-pc.js";
 
 const post = async (url, body = {}) => {
   try {
@@ -34,6 +34,8 @@ function pintarModo() {
   v.hidden = m !== "jarvis" || !VOZ_OK;
   v.querySelector("[name=leer]").checked = leerEnVoz();
   v.querySelector("[name=manos]").checked = manosLibres();
+  v.querySelector("[name=vel]").value = velocidad();
+  v.querySelector("[name=velv]").textContent = `${velocidad().toFixed(1)}×`;
   $("#jefe-ops").hidden = true;
 }
 
@@ -51,6 +53,7 @@ function dialogo() {
           <button class="btn" type="button" data-hablar title="Alt+J, desde cualquier parte del panel">${icon("mic")}Hablarle</button>
           <label><input type="checkbox" name="leer"> Leer sus respuestas en voz alta</label>
           <label title="Escucha siempre y atiende lo que empieza con «Jarvis…»"><input type="checkbox" name="manos"> Manos libres («Jarvis, …»)</label>
+          <label title="Qué tan rápido habla Jarvis">Velocidad <input type="range" name="vel" min="0.8" max="2" step="0.1"> <output name="velv"></output></label>
         </div>
         <div class="nueva-acc"><button class="btn ghost" type="button" id="jarvis-nuevo" hidden title="Archiva la conversación actual con Jarvis; el próximo mensaje empieza de cero">Conversación nueva</button><span class="spacer"></span><button class="btn" type="button" data-dclose>Cancelar</button><button class="btn primary" type="submit">${icon("send")}Ir</button></div>
       </form></dialog>`);
@@ -68,6 +71,7 @@ function dialogo() {
     v.querySelector("[data-hablar]").addEventListener("click", () => { d.close(); escucharUna(); });
     v.querySelector("[name=leer]").addEventListener("change", (e) => setLeerEnVoz(e.target.checked));
     v.querySelector("[name=manos]").addEventListener("change", (e) => setManosLibres(e.target.checked));
+    v.querySelector("[name=vel]").addEventListener("input", (e) => { setVelocidad(Number(e.target.value)); v.querySelector("[name=velv]").textContent = `${Number(e.target.value).toFixed(1)}×`; });
     $("#jarvis-nuevo").addEventListener("click", async () => {
       if (!confirm("¿Empezar una conversación nueva con Jarvis? La anterior queda archivada.")) return;
       const r = await post("/api/jarvis/nuevo");
