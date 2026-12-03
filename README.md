@@ -79,6 +79,14 @@ node src/cli.mjs proyectos                        # pseudoproyectos
 node src/cli.mjs ficha <proyecto> --json          # ficha, bloqueos, reservas e hilos
 node src/cli.mjs vscode estado                    # mostrar | reiniciar --si [--force]
 node src/cli.mjs terminar <id>                    # «Terminar» del panel (necesita el panel corriendo)
+# Acciones sobre el panel en marcha (las usa Jarvis; cualquier chat también):
+node src/cli.mjs pendientes                        # permisos y preguntas que esperan decisión
+node src/cli.mjs responder <id> --aprobar          # --rechazar | --opcion "<etiqueta>"
+node src/cli.mjs enviar <id> "texto"               # escribe en un chat abierto (panel o VS Code)
+node src/cli.mjs archivar <id>                     # --no para desarchivar
+node src/cli.mjs hilo <proyecto> <hilo> --resuelto # o --reabrir
+node src/cli.mjs nueva "texto" --cwd <carpeta>     # sesión del panel [--model --effort --modo]
+node src/cli.mjs derivar "texto" [--lanzar]        # el Jefe: a qué proyecto/hilo/chat va [--opcion N | --todas]
 node src/cli.mjs ayuda
 ```
 

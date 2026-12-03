@@ -45,7 +45,9 @@ export function register(router, { token }) {
       const cookie = String(c.req.headers.cookie ?? "");
       if (q === "1") c.res.setHeader("set-cookie", "panel_vista=completa; Path=/; SameSite=Strict");
       else if (q === "0" || (!/(?:^|;\s*)panel_vista=completa/.test(cookie) && /Mobi|Android|iPhone|iPad/i.test(String(c.req.headers["user-agent"] ?? "")))) {
-        c.send(302, "text/plain", "", { location: "/m", ...(q === "0" ? { "set-cookie": "panel_vista=; Path=/; Max-Age=0" } : {}) });
+        // ?chat=<id> (enlaces de Jarvis): en el celular, esa conversación.
+        const chat = /^[0-9a-f-]{36}$/i.test(c.query.get("chat") ?? "") ? `#s=${c.query.get("chat")}` : "";
+        c.send(302, "text/plain", "", { location: `/m${chat}`, ...(q === "0" ? { "set-cookie": "panel_vista=; Path=/; Max-Age=0" } : {}) });
         return;
       }
     }

@@ -548,7 +548,7 @@ dialog.viewer:not([open]) { display: none; }
 .d-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
 .d-tabs .n { font-size: 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--text-2); }
 .d-tabs .n.warn { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
-.d-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px; scroll-behavior: auto; }
+.d-body { flex: 1; min-height: min(160px, 30%); overflow: auto; padding: 18px 24px; scroll-behavior: auto; }
 .d-body.chat { background: linear-gradient(var(--bg), var(--bg)); }
 .d-body .stats { margin-top: 0; }
 .panepad { max-width: 900px; }
@@ -580,7 +580,8 @@ body.reading .composer .replyform textarea { background: var(--surface); }
 .readbtn { color: var(--accent); }
 @media (max-width: 900px) { body.reading .d-body, body.reading .composer { padding-left: 16px; padding-right: 16px; } }
 
-.composer { flex-shrink: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 10px 24px 12px; }
+/* Con zoom o ventana baja, la pregunta pendiente + la caja de respuesta no se comen la conversación: máx. la mitad, con scroll propio. */
+.composer { flex-shrink: 0; max-height: 50%; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); background: var(--surface); padding: 10px 24px 12px; }
 .composer.closed { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .c-need { display: flex; gap: 8px; align-items: center; font-weight: 500; font-size: 13px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--red-soft); border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line)); }
 .c-need .ic { color: var(--red); flex-shrink: 0; }
@@ -977,3 +978,32 @@ button.pj-ovhead:hover { color: var(--text-2); }
 /* Ajustes › Celular: QR de emparejamiento (src/lan.mjs) */
 .lan-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 6px 0 10px; }
 .lan-qr svg { width: 220px; height: 220px; border-radius: 8px; flex: none; }
+
+/* Jefe (jefe-dialogo.js) */
+.jefe-lista { display: flex; flex-direction: column; gap: 6px; }
+.jefe-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }
+.jefe-tarea { border: 1px solid var(--line-2); border-radius: 8px; }
+
+/* Voz de Jarvis (voz-pc.js) */
+.jarvis-voz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.jarvis-voz label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
+.jarvis-voz input[type=checkbox], .jarvis-voz input[type=range] { width: auto; height: auto; margin: 0; }
+.jarvis-voz input[type=range] { width: 110px; accent-color: var(--accent); }
+#btn-voz.on { color: var(--violet); border-color: var(--violet); }
+#btn-voz.vivo { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); animation: voz-pulso 1.2s var(--ease) infinite; }
+.voz { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(380px, calc(100vw - 32px)); padding: 10px 12px;
+  background: var(--raised); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.voz[hidden] { display: none; }
+.voz-h { display: flex; align-items: center; gap: 8px; }
+.voz-h .btn { height: 26px; width: 26px; }
+.voz p { margin: 6px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.45; max-height: 9em; overflow: auto; }
+.voz-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.voz-acc:empty { display: none; }
+.voz.escuchando { border-color: var(--accent); }
+.voz.escuchando .voz-h svg { color: var(--accent); animation: voz-pulso 1.2s var(--ease) infinite; }
+.voz.pensando .voz-h svg { color: var(--violet); }
+.voz.hablando .voz-h svg { color: var(--blue); }
+.voz.decidiendo { border-color: var(--amber); }
+.voz.decidiendo .voz-h svg { color: var(--amber); }
+@keyframes voz-pulso { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #btn-voz.vivo, .voz.escuchando .voz-h svg { animation: none; } }

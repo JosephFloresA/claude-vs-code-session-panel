@@ -242,3 +242,17 @@ details.adv > div { display: flex; flex-direction: column; gap: 14px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + var(--sab) + 18px); z-index: 50; width: max-content; max-width: calc(100% - 32px);
   background: var(--text); color: var(--bg); border-radius: 14px; padding: 11px 16px; font-size: 14.5px; font-weight: 550; box-shadow: var(--shadow); }
 body.en-chat .toast { bottom: calc(130px + var(--sab)); }
+
+/* Jefe: arriba de Inicio */
+.jefe { margin: 12px 12px 4px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.jefe textarea { resize: none; min-height: 52px; max-height: 30vh; border-radius: 16px; border: 1px solid var(--line-2); background: var(--card); color: var(--text);
+  font: 16px/1.35 var(--font); padding: 12px 14px; }
+.jefe textarea:focus { outline: none; border-color: var(--accent); }
+.jefe .btn { width: 52px; height: 52px; padding: 0; border-radius: 16px; }
+.jefe small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; padding: 0 4px; }
+.jefe.busy textarea { opacity: .6; }
+.sheet .item.tarea { cursor: default; }
+.jefe-modo { grid-column: 1 / -1; display: flex; gap: 6px; }
+.jefe-modo button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 650; color: var(--text-2); }
+.jefe-modo button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.jefe .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; }

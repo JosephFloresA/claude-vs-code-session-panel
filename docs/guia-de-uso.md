@@ -207,6 +207,41 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
   qué modelo se sugiere para sus chats nuevos.
 - **Archivar**: oculta el proyecto y silencia sus avisos; se recupera desde el chip «Archivados».
 
+### Jefe: escribe qué quieres y te lleva al chat correcto
+
+El botón **Jefe** de la barra (en el celular, la caja de arriba de Inicio) recibe un mensaje libre, por ejemplo «agrega al panel un chat que enrute mis mensajes». El panel:
+
+1. Le pregunta a Haiku (el mismo modelo aislado del escribano, unos US$ 0,02 y pocos segundos) a qué proyecto va y si es **seguir un hilo**, **hilo nuevo**, **retomar el proyecto**, **proyecto nuevo** o **chat suelto**.
+2. Si está seguro, crea el hilo si hace falta y lanza una **sesión del panel** (CLI) con el mismo primer mensaje que usan «Seguir hilo», «Nuevo hilo» o «Retomar» más lo que escribiste, así que el escribano la sigue igual que siempre. El modelo y el esfuerzo salen del perfil del proyecto o, si no tiene, de las palabras del mensaje.
+3. Te abre esa sesión para seguir iterando.
+
+Si duda (confianza bajo 0,85 con alternativas en otro proyecto, o bajo 0,75), te muestra 2 o 3 opciones y eliges con un toque; «Armarla a mano» abre «Nueva sesión» con tu mensaje. Un **proyecto nuevo** nunca se crea sin que lo elijas. Si el modelo no responde, las opciones salen de las palabras del mensaje (nombre del proyecto o del hilo, AB#). Requiere las sesiones con CLI (`config.cliSessions`) y el escribano encendido.
+
+**Escribir en un chat abierto y varias tareas.** En modo Derivar el Jefe también ve los chats abiertos (sesiones del panel y pestañas de VS Code vivas de las últimas 48 h). Si tu mensaje es para uno de ellos («dile al chat de alertas que corra los tests»), le escribe ahí en vez de abrir otro; si ese chat está trabajando, primero pregunta. Si el mensaje pide varias cosas que van a lugares distintos, las separa y te muestra cada tarea con su destino: «Lanzar las N» o «Tratarlo como una sola».
+
+### Jarvis: el modo que maneja el panel
+
+Arriba del Jefe hay dos modos: **Derivar** (lo de arriba: una decisión barata por mensaje) y **Jarvis**. Jarvis es una sesión del panel (Sonnet, esfuerzo medio) que sigue viva entre mensajes y usa la CLI del panel (`node src/cli.mjs …`):
+
+- Responde preguntas de estado («¿qué me espera?», «¿en qué va el proyecto X?») leyendo sesiones, pendientes y fichas. Esas lecturas no piden permiso.
+- Deriva trabajo con `derivar` (no lo hace él: no edita archivos ni repos).
+- Hace acciones: aprobar o rechazar permisos, escribir en un chat, archivar, marcar hilos, terminar. Antes te dice qué va a hacer y te pregunta; además, cada orden que cambia algo pasa por el permiso normal del panel.
+- Cuando lanza o escribe en un chat, deja un enlace «Abrir chat» que te lleva a esa conversación (en el PC y en el celular).
+
+«Conversación nueva» archiva la conversación actual con Jarvis y el próximo mensaje empieza de cero (conviene cuando la conversación se alarga: cada mensaje relee su contexto).
+
+### Hablarle a Jarvis (PC)
+
+En el PC, con Chrome o Edge, a Jarvis se le habla:
+
+- **Pulsar para hablar:** el micrófono de la barra de arriba, o `Alt+J` desde cualquier parte del panel. Dices lo que quieres y Jarvis contesta en voz alta, en una o dos frases. `Esc` lo calla.
+- **Manos libres:** clic derecho en el micrófono, o la casilla en el Jefe › Jarvis. El panel escucha siempre y atiende solo lo que empieza con «Jarvis…» («Jarvis, ¿qué me espera?»). Si dices solo «Jarvis», espera la orden unos segundos.
+- **Permisos y preguntas por voz:** cuando Jarvis pide permiso para una acción, te lo dice y puedes contestar «sí» o «no». Si te pregunta con opciones, las lee con su número: di «la segunda» o el nombre de la opción. Si no te entiende, vuelve a preguntar; nunca adivina. Las preguntas con varias partes se responden en la pantalla.
+- Abajo a la derecha aparece una burbuja con lo que oyó, lo que responde Jarvis y botones para abrir el chat o la conversación.
+- «Leer sus respuestas en voz alta» y la **velocidad** de la voz (0,8× a 2×) se ajustan en el Jefe › Jarvis.
+
+El dictado lo hace el navegador: Chrome manda el audio a Google y Edge a Microsoft, así que necesita internet. En el celular no funciona, porque el navegador solo permite el micrófono en `http://127.0.0.1` o con HTTPS; ahí usa el micrófono del teclado.
+
 ## Desde el celular (Wi-Fi de casa)
 
 Con el celular en el **mismo Wi-Fi** que el PC puedes abrir el panel en su navegador: ver quién te espera, leer, responder y
@@ -257,6 +292,7 @@ No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel s
 | `f` | Modo lectura (conversación a pantalla completa) |
 | `g` | Cambiar de vista |
 | `h` | Día |
+| `Alt+J` | Hablarle a Jarvis (`Esc` lo calla) |
 | `/` | Buscar |
 | `x` | Seleccionar para acciones en lote |
 | `v` · `p` · `a` · `n` · `r` | Vista · fijar · archivar · nota · renombrar |
@@ -271,6 +307,7 @@ No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel s
 - Lee las conversaciones que Claude Code ya guarda en tu carpeta `~/.claude`. No las envía a ningún lado.
 - **No lo compartas como servidor** ni lo expongas en la red: vería todas tus conversaciones. Cada persona instala el
   suyo.
+- La voz de Jarvis usa el dictado del navegador: el audio va al servicio de Google (Chrome) o Microsoft (Edge).
 - El escribano usa tu propia cuenta de Claude (el mismo `claude` que usa VS Code).
 
 ## Si algo no funciona

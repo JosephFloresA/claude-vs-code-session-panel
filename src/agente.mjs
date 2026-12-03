@@ -273,14 +273,16 @@ export function crearGestor({ exe = ESCRIBA.claude, prefijo = [], env, registro 
   // ---------- API ----------
 
   /** Sesión nueva: elige el id, la registra, lanza el CLI y manda el primer mensaje. */
-  function crear({ cwd, prompt, model, modo, effort } = {}) {
+  function crear({ cwd, prompt, model, modo, effort, reglas = [] } = {}) {
     if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw err("cwd", "La carpeta no existe");
     if (!String(prompt ?? "").trim()) throw err("prompt", "Falta el primer mensaje");
     if (model && !MODELOS.has(model)) throw err("model", "Modelo inválido");
     if (modo && !MODOS.has(modo)) throw err("modo", "Modo inválido");
     if (effort && !ESFUERZOS.has(effort)) throw err("effort", "Esfuerzo inválido");
     const sid = crypto.randomUUID();
-    const reg = { session_id: sid, cwd, model: model || null, modo: modo || "default", effort: effort || null, iniciada: false };
+    // reglas: --allowedTools desde el inicio (p. ej. Jarvis: las lecturas de la CLI no piden permiso).
+    const reg = { session_id: sid, cwd, model: model || null, modo: modo || "default", effort: effort || null, iniciada: false,
+      reglas: Array.isArray(reglas) && reglas.length ? JSON.stringify(reglas.map(String)) : null };
     registro.put(reg);
     try { lanzar(reg, { nueva: true }); } catch (e) { registro.del(sid); throw e; }
     mensaje(sid, prompt);
