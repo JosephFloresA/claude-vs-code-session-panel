@@ -548,7 +548,7 @@ dialog.viewer:not([open]) { display: none; }
 .d-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
 .d-tabs .n { font-size: 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--text-2); }
 .d-tabs .n.warn { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
-.d-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px; scroll-behavior: auto; }
+.d-body { flex: 1; min-height: min(160px, 30%); overflow: auto; padding: 18px 24px; scroll-behavior: auto; }
 .d-body.chat { background: linear-gradient(var(--bg), var(--bg)); }
 .d-body .stats { margin-top: 0; }
 .panepad { max-width: 900px; }
@@ -580,7 +580,8 @@ body.reading .composer .replyform textarea { background: var(--surface); }
 .readbtn { color: var(--accent); }
 @media (max-width: 900px) { body.reading .d-body, body.reading .composer { padding-left: 16px; padding-right: 16px; } }
 
-.composer { flex-shrink: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 10px 24px 12px; }
+/* Con zoom o ventana baja, la pregunta pendiente + la caja de respuesta no se comen la conversación: máx. la mitad, con scroll propio. */
+.composer { flex-shrink: 0; max-height: 50%; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); background: var(--surface); padding: 10px 24px 12px; }
 .composer.closed { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .c-need { display: flex; gap: 8px; align-items: center; font-weight: 500; font-size: 13px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--red-soft); border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line)); }
 .c-need .ic { color: var(--red); flex-shrink: 0; }
