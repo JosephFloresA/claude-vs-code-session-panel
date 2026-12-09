@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS agent_session_meta (
   auto_accept  INTEGER NOT NULL DEFAULT 0,  -- aprobar solos los permisos de esta sesion (menos las preguntas)
   custom_title TEXT,
   seen_at      TEXT,             -- "visto" marcado desde el panel (o al abrirla desde ahi)
+  espacio      INTEGER NOT NULL DEFAULT 0,  -- espacio de trabajo: Haiku lo actualiza en cada turno (espacio/espacio.mjs)
   updated_at   TEXT
 );
 `;
@@ -59,6 +60,7 @@ function migrate(db) {
   if (!cols.includes("seen_at")) db.exec("ALTER TABLE agent_session_meta ADD COLUMN seen_at TEXT");
   if (!cols.includes("note_kind")) db.exec("ALTER TABLE agent_session_meta ADD COLUMN note_kind TEXT");
   if (!cols.includes("auto_accept")) db.exec("ALTER TABLE agent_session_meta ADD COLUMN auto_accept INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("espacio")) db.exec("ALTER TABLE agent_session_meta ADD COLUMN espacio INTEGER NOT NULL DEFAULT 0");
 }
 
 /** Estados de nota admitidos (el resto se guarda como null = nota sin estado). */
@@ -71,7 +73,7 @@ export function setSessionMeta(sessionId, patch) {
   try {
     db.prepare("INSERT INTO agent_session_meta (session_id, updated_at) VALUES (?, ?) ON CONFLICT(session_id) DO NOTHING")
       .run(sessionId, nowIso());
-    const cols = { pinned: (v) => (v ? 1 : 0), archived: null, note: (v) => clip(v, 500) || null, custom_title: (v) => clip(v, 120) || null, note_kind: (v) => (NOTE_KINDS.includes(v) ? v : null), auto_accept: (v) => (v ? 1 : 0) };
+    const cols = { pinned: (v) => (v ? 1 : 0), archived: null, note: (v) => clip(v, 500) || null, custom_title: (v) => clip(v, 120) || null, note_kind: (v) => (NOTE_KINDS.includes(v) ? v : null), auto_accept: (v) => (v ? 1 : 0), espacio: (v) => (v ? 1 : 0) };
     if ("seen" in patch) {
       db.prepare("UPDATE agent_session_meta SET seen_at = ?, updated_at = ? WHERE session_id = ?")
         .run(patch.seen ? nowIso() : null, nowIso(), sessionId);
@@ -550,6 +552,7 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
       note: m?.note ?? null,
       note_kind: m?.note_kind ?? null,
       auto_accept: !!m?.auto_accept,
+      espacio: !!m?.espacio,
       edited_files: tr?.edited_files ?? [],
       assets: assetsOf(mergeWrites(tr?.written ?? [], tp ? scanWrites(tp) : [])),
       work_items: ADO_ORG ? (tr?.work_items ?? []).map((n) => ({ id: n, url: `${ADO_ORG}/_workitems/edit/${n}` })) : [],

@@ -17,6 +17,7 @@ import { initVscode } from "./vscode.js";
 import { initIncognito } from "./incognito.js";
 import { initPanelCli, accionPanel, enviarPanel, responderPanel, seguirEnVivo } from "./panel-cli.js";
 import { initJefe } from "./jefe-dialogo.js";
+import { abrirEspacio, initEspacio } from "./espacio.js";
 import { initVoz } from "./voz-pc.js";
 import { esPanel, esOtro, AVISO_OTRO } from "./ui.js";
 
@@ -235,6 +236,7 @@ async function act(name, r = current()) {
     case "rename": { const v = prompt(`Nombre propio (vacío = volver a «${r.auto_title ?? r.title}»):`, r.title); if (v !== null) { await setMeta(r.session_id, { custom_title: v }); toast("Renombrada", "pencil"); } break; }
     case "copy": await navigator.clipboard?.writeText(`claude --resume ${r.session_id}`); toast("Comando copiado", "copy"); break;
     case "terminar": await terminarSesion(r); await load(); break;
+    case "espacio": abrirEspacio(r); break;
     case "seguir-cli": await terminarSesion(r, { seguir: "cli" }); await load(); break;
     case "subir-esfuerzo": toast((await copyText("/effort high")) ? "Copiado /effort high: pégalo en la pestaña de VS Code (no pierde la caché)" : "Escribe /effort high en VS Code", "zap"); break;
     case "seguir-vscode": await terminarSesion(r, { seguir: "vscode" }); await load(); break;
@@ -472,6 +474,7 @@ initVscode();
 initIncognito();
 initPanelCli({ current: () => current(), load: () => load(), openChat: (id) => ctx.openChat(id), rows: () => state.data?.sessions ?? [] });
 initJefe({ load: () => load(), openChat: (id) => ctx.openChat(id) });
+initEspacio({ load: () => load() });
 initVoz({ load: () => load(), openChat: (id) => ctx.openChat(id) });
 $("#btn-bell").addEventListener("click", () => {
   save((s) => { s.notify.enabled = !s.notify.enabled; });
@@ -528,7 +531,7 @@ document.addEventListener("keydown", (e) => {
     if (settings.layout !== "bandeja" && !state.drawerId && state.selectedId) ctx.openDrawer(state.selectedId); else act("open");
     return;
   }
-  const map = { v: "seen", p: "pin", a: "archive", n: "note", r: "rename", c: "copy" };
+  const map = { v: "seen", p: "pin", a: "archive", n: "note", r: "rename", c: "copy", w: "espacio" };
   if (map[k]) {
     if (state.picked.size && ["v", "p", "a"].includes(k)) { bulk({ v: "seen", p: "pin", a: "archive" }[k]); return; }
     const r = current();

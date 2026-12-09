@@ -218,6 +218,73 @@ historial puedes ver diferencias y **restaurar** una versión anterior.
   qué modelo se sugiere para sus chats nuevos.
 - **Archivar**: oculta el proyecto y silencia sus avisos; se recupera desde el chip «Archivados».
 
+### Espacio de trabajo de un chat
+
+El ícono de tablero en la cabecera de un chat (o la tecla `w`) abre su **espacio de trabajo**: una página para retomar
+el chat sin releerlo. De arriba hacia abajo:
+
+1. **Ahora**: estado en una línea, lo urgente, el plan con sus fases, la pregunta que Claude te hizo y sigue sin
+   respuesta, y los pendientes.
+2. **Plano**: el sistema que se construye, por zonas, con cada pieza según su estado (ya existía, hecho, en curso,
+   pendiente). Toca una pieza para ver qué es, sus archivos, commits y notas.
+3. **Antes · Ahora · Después** y **Por qué este camino** (las cifras que se midieron), si el chat cambia cómo funciona algo.
+4. **Mapa de riesgos**: probabilidad × impacto (un juicio cualitativo de Haiku a partir de lo conversado).
+5. **Preguntas y respuestas**: ¿qué se busca?, ¿dónde vamos?, ¿qué me toca?, ¿qué falló?… armadas con los mismos datos.
+6. **Código** y **plano de cambios**, si el chat cambia código: las piezas clave con su flujo antes y después y el diff
+   real debajo, y la arquitectura completa marcando lo agregado, cambiado, quitado y pendiente.
+
+Cada sección aparece solo si el chat tiene de qué hablar en ella.
+
+- Viene **apagado en todos los chats**. Se prende con el switch «Actualizar en cada turno» del modal.
+- Con el switch prendido, Haiku lo pone al día al final de cada turno del agente (unos 30 s después de que termina).
+  La primera pasada lee el tramo más reciente de la conversación. «Actualizar ahora» no espera el fin del turno.
+- **El código lo lee el panel con git, no Haiku**: commits desde la rama base (`origin/develop`, `origin/main`…) y lo
+  que está sin commit, en los repos o worktrees donde el chat trabaja. Haiku solo explica; solo se le vuelve a
+  preguntar cuando los diffs cambian.
+- Si el chat usó el modo plan, el plan aprobado se guarda tal cual y Haiku solo marca el avance de sus pasos.
+- Cuando cambia el plan o la arquitectura, la versión anterior queda en el selector de versiones (las últimas 10).
+- Cada actualización cuesta una o dos llamadas a Haiku; el costo acumulado se ve en la cabecera del modal.
+- **Si el chat es de un proyecto** (lo nombra en su primer mensaje o está asignado), su espacio queda acotado: una
+  franja arriba dice qué fase del proyecto avanza y enlaza al espacio del proyecto, y lo global (plano, historia,
+  mediciones, riesgos) no se repite aquí. El botón «Ver proyecto» del modal salta al del proyecto y «←» vuelve.
+
+### Espacio del proyecto
+
+En la vista de proyectos, **«Espacio del proyecto»** abre la vista global del pseudoproyecto: el objetivo, **todas las
+fases de punta a punta** con su estado y evidencia, el plano completo, antes · ahora · después del sistema, las
+mediciones que justifican el proyecto, los riesgos, los **chats que lo empujan** (qué fase avanza cada uno y dónde va) y
+el código de todos los repos de esos chats.
+
+- La primera vez se crea al abrirlo («Crear el espacio del proyecto»). Después se pone al día solo cuando cambian la
+  ficha, un hilo o el espacio de alguno de sus chats, como mucho cada 10 minutos. El switch «Actualizar solo» lo apaga.
+- **Es derivado**: Sonnet lee la ficha, los hilos, las historias vinculadas y los espacios de los chats (no las
+  conversaciones). Nunca escribe en la ficha; ante una duda, mandan la ficha y los hilos.
+- **Las fases quedan ancladas**: mientras la ficha no cambie, el objetivo y los nombres y el orden de las fases se
+  conservan; cada pasada solo actualiza su estado. Cuando el escribano consolida la ficha, pueden volver a derivarse.
+- Lo arma **Sonnet con esfuerzo alto** (el espacio de cada chat sigue con Haiku). En una comparación a ciegas de
+  Opus, Sonnet y Haiku en esfuerzo medio y alto, Sonnet alto dio casi la calidad de Opus alto a menos de la mitad
+  del precio. El esfuerzo deja el pensamiento prendido, así que la pasada tarda más (hasta 10 min). Para cambiarlo:
+  `PANEL_ESPACIO_PROYECTO_MODEL` (`escriba` = modelo del escribano) y `PANEL_ESPACIO_PROYECTO_EFFORT`
+  (`medium`, `low`, o `off` para la llamada sin pensamiento de antes).
+- **Los commits los pone git**: la pasada recibe los commits de cada rama de los chats del proyecto, y esos hashes
+  mandan sobre los que cite la ficha (que puede estar desactualizada).
+
+### Pizarra de arquitectura del proyecto
+
+El grupo **Pizarra** del espacio del proyecto abre, en otra pestaña, una pizarra interactiva: el tablero de la
+arquitectura (grupos, piezas y flujos), el espejo del código con hoy · con el plan · cambios, y un **recorrido
+numerado** que explica cada bloque cambiado (qué hace, cómo era antes, cómo encaja, con sus fuentes).
+
+- **Datos**: el modelo del producto (`arquitectura.js`, y si los hay `flujos_def.js` y un recorrido) se importa una vez:
+  `node scripts/pizarra_importar.mjs <carpeta> <proyecto>`. Queda en `<DATA_DIR>/pizarra/<proyecto>/`
+  (`PANEL_PIZARRA_DIR` lo cambia). El objetivo, el plan y los commits salen vivos del espacio del proyecto.
+- **Código**: rehace la copia del código desde los repos con git de solo lectura (rama del espacio contra su base).
+- **Recorrido**: regenera las tarjetas con **Sonnet esfuerzo alto** (`PANEL_PIZARRA_MODEL`, `PANEL_PIZARRA_EFFORT`). Se
+  conservan número, orden y capítulo de cada bloque; los bloques nuevos entran junto a su vecino del mismo archivo.
+  Cada tarjeta se valida (frases, español, fuentes, sin correos ni secretos); si no pasa tras un reintento, queda la
+  anterior. Unas 75 tarjetas tardan varios minutos y cuestan del orden de US$ 4.
+- Ruta: `/api/flujos/<proyecto>/pizarra/`.
+
 ### Jefe: escribe qué quieres y te lleva al chat correcto
 
 El botón **Jefe** de la barra (en el celular, la caja de arriba de Inicio) recibe un mensaje libre, por ejemplo «agrega al panel un chat que enrute mis mensajes». El panel:
@@ -307,6 +374,7 @@ No lo prendas en redes de oficina ni públicas: va sin cifrar y desde el panel s
 | `/` | Buscar |
 | `x` | Seleccionar para acciones en lote |
 | `v` · `p` · `a` · `n` · `r` | Vista · fijar · archivar · nota · renombrar |
+| `w` | Espacio de trabajo del chat |
 | `,` | Ajustes |
 | `?` | Ver todos los atajos |
 | `Esc` | Cerrar |

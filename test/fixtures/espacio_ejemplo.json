@@ -1,0 +1,152 @@
+{
+  "contenido": {
+    "objetivo": "Migrar el servicio de facturas de llamadas síncronas a una cola de mensajes",
+    "contexto": {
+      "problema": "Hoy el servicio de facturas llama al correo y a contabilidad dentro de la misma petición. Si uno se cae, la factura falla: 3,2 % de errores el último mes.",
+      "meta": "Emitir una factura no depende de que correo o contabilidad estén arriba; los envíos se reintentan solos.",
+      "glosario": [
+        { "termino": "Cola", "def": "buzón donde se deja un mensaje para que otro proceso lo tome después" },
+        { "termino": "Worker", "def": "proceso que toma mensajes de la cola y hace el trabajo" },
+        { "termino": "Dead-letter", "def": "cola aparte para los mensajes que agotaron sus reintentos" }
+      ]
+    },
+    "ahora": {
+      "linea": "Fase 2 de 4 · publicando eventos en la cola de staging",
+      "haciendo": "Conectar el publicador con el endpoint de emisión",
+      "espera": "Revisión del contrato del evento por el equipo de contabilidad",
+      "siguiente": "Escribir el worker de correo",
+      "alerta": "Falta definir los reintentos",
+      "pregunta": { "texto": "¿Los reintentos son máximo 5 o sin límite con dead-letter?", "cuando": "10:42" }
+    },
+    "plan": {
+      "titulo": "Facturas por cola",
+      "resumen": "4 fases, 2 PR",
+      "notas": ["Ningún PR se abre hasta que el ciclo completo funcione en staging."],
+      "pasos": [
+        { "texto": "Fase 1 · contrato del evento", "estado": "hecho", "repo": "servicio-facturas", "entrega": "esquema del evento", "evidencia": "commit abc1234" },
+        { "texto": "Fase 2 · publicador", "estado": "en_curso", "repo": "servicio-facturas", "entrega": "el servicio publica en la cola", "evidencia": "" },
+        { "texto": "Fase 3 · workers", "estado": "pendiente", "repo": "workers", "entrega": "correo y contabilidad consumen", "evidencia": "" },
+        { "texto": "Fase 4 · apagar llamadas síncronas", "estado": "pendiente", "repo": "servicio-facturas", "entrega": "sin llamadas directas", "evidencia": "" }
+      ]
+    },
+    "arquitectura": {
+      "titulo": "El servicio publica un evento y dos workers hacen el resto",
+      "resumen": "La API de facturas guarda la factura y publica un evento; dos workers lo consumen para enviar el correo y avisar a contabilidad.",
+      "grupos": [
+        { "id": "api", "nombre": "Servicio de facturas" },
+        { "id": "cola", "nombre": "Cola de mensajes" },
+        { "id": "workers", "nombre": "Workers" },
+        { "id": "datos", "nombre": "Datos" }
+      ],
+      "nodos": [
+        { "id": "api_facturas", "nombre": "API de facturas", "detalle": "POST /facturas", "grupo": "api", "estado": "existia", "fase": "", "riesgo": false, "que": "Recibe la petición y guarda la factura.", "archivos": ["src/api/facturas.js"], "commits": [], "notas": [] },
+        { "id": "publicador", "nombre": "Publicador", "detalle": "emite el evento", "grupo": "api", "estado": "en_curso", "fase": "Fase 2", "riesgo": true, "que": "Publica un evento factura_emitida en la cola.", "archivos": ["src/publicador.js"], "commits": ["abc1234"], "notas": ["Se probó solo en staging."] },
+        { "id": "cola_eventos", "nombre": "Cola de eventos", "detalle": "facturas.emitidas", "grupo": "cola", "estado": "hecho", "fase": "Fase 1", "riesgo": false, "que": "Buzón con entrega al menos una vez.", "archivos": [], "commits": ["abc1234"], "notas": [] },
+        { "id": "dlq", "nombre": "Dead-letter", "detalle": "mensajes fallidos", "grupo": "cola", "estado": "pendiente", "fase": "Fase 3", "riesgo": false, "que": "Guarda los mensajes que agotan sus reintentos.", "archivos": [], "commits": [], "notas": [] },
+        { "id": "worker_correo", "nombre": "Worker de correo", "detalle": "envía el PDF", "grupo": "workers", "estado": "pendiente", "fase": "Fase 3", "riesgo": false, "que": "Envía la factura por correo.", "archivos": [], "commits": [], "notas": [] },
+        { "id": "worker_contab", "nombre": "Worker de contabilidad", "detalle": "registra el asiento", "grupo": "workers", "estado": "pendiente", "fase": "Fase 3", "riesgo": true, "que": "Avisa a contabilidad.", "archivos": [], "commits": [], "notas": [] },
+        { "id": "tabla_facturas", "nombre": "Tabla facturas", "detalle": "base principal", "grupo": "datos", "estado": "existia", "fase": "", "riesgo": false, "que": "Guarda cada factura.", "archivos": [], "commits": [], "notas": [] },
+        { "id": "tabla_envios", "nombre": "Tabla envíos", "detalle": "estado de cada envío", "grupo": "datos", "estado": "hecho", "fase": "Fase 1", "riesgo": false, "que": "Registra si el correo salió.", "archivos": ["migrations/002_envios.sql"], "commits": ["abc1234"], "notas": [] }
+      ],
+      "flujos": [
+        { "de": "api_facturas", "a": "publicador", "verbo": "publica", "estado": "en_curso" },
+        { "de": "publicador", "a": "cola_eventos", "verbo": "encola", "estado": "en_curso" },
+        { "de": "cola_eventos", "a": "worker_correo", "verbo": "consume", "estado": "pendiente" },
+        { "de": "cola_eventos", "a": "worker_contab", "verbo": "consume", "estado": "pendiente" },
+        { "de": "cola_eventos", "a": "dlq", "verbo": "reintentos agotados", "estado": "pendiente" },
+        { "de": "worker_correo", "a": "tabla_envios", "verbo": "registra", "estado": "pendiente" },
+        { "de": "worker_contab", "a": "tabla_facturas", "verbo": "marca", "estado": "pendiente" },
+        { "de": "api_facturas", "a": "tabla_facturas", "verbo": "guarda", "estado": "existia" },
+        { "de": "worker_correo", "a": "api_facturas", "verbo": "lee la factura", "estado": "pendiente" }
+      ],
+      "decisiones": [
+        { "decision": "Entrega al menos una vez", "porque": "Es más simple que exactamente una vez; los workers son idempotentes." }
+      ]
+    },
+    "historia": {
+      "antes": { "titulo": "así es hoy", "texto": "La petición espera a correo y a contabilidad.", "pasos": ["Llega la petición", "Guarda la factura", "Llama al correo", "Llama a contabilidad", "Responde"] },
+      "ahora": { "titulo": "Fase 2 · en curso", "texto": "El servicio ya publica el evento en staging.", "pasos": ["Llega la petición", "Guarda la factura", "Publica el evento", "Responde"] },
+      "despues": { "titulo": "Fases 3 y 4", "texto": "Los workers hacen el envío y el aviso aparte.", "pasos": ["Guarda y publica", "Responde de inmediato", "Worker de correo", "Worker de contabilidad"] }
+    },
+    "mediciones": {
+      "titulo": "La petición baja de 1,8 s a 0,2 s",
+      "conclusion": "Sacar los envíos de la petición la hace 9 veces más rápida.",
+      "series": [
+        { "titulo": "Latencia p95", "unidad": "ms", "barras": [ { "etiqueta": "Hoy, síncrono", "valor": 1800, "nota": "" }, { "etiqueta": "Con cola, staging", "valor": 200, "nota": "" } ] },
+        { "titulo": "Errores por mes", "unidad": "%", "barras": [ { "etiqueta": "Último mes", "valor": 3.2, "nota": "" }, { "etiqueta": "Objetivo", "valor": 0.1, "nota": "" } ] }
+      ]
+    },
+    "riesgos": [
+      { "texto": "Mensajes duplicados si el worker cae a mitad", "prob": "media", "impacto": "alto", "cobertura": "Workers idempotentes con clave de factura.", "estado": "por_validar" },
+      { "texto": "La cola se llena si contabilidad está caída", "prob": "baja", "impacto": "medio", "cobertura": "Alarma de profundidad de cola.", "estado": "por_validar" },
+      { "texto": "El PR es grande", "prob": "alta", "impacto": "bajo", "cobertura": "Aceptado.", "estado": "aceptado" },
+      { "texto": "Cambios del esquema del evento rompen a un worker", "prob": "media", "impacto": "alto", "cobertura": "Versionar el contrato.", "estado": "por_validar" }
+    ],
+    "decisiones": [
+      { "texto": "Dos PR en lugar de cuatro", "porque": "Los intermedios no entregan valor solos.", "cuando": "04-dic 11:15", "quien": "usuario", "descartado": "cuatro PR, uno por fase" },
+      { "texto": "Usar la cola administrada del proveedor", "porque": "No hay que operar un broker propio.", "cuando": "03-dic", "quien": "Claude", "descartado": "" }
+    ],
+    "pendientes": [
+      { "texto": "Decidir la política de reintentos", "quien": "usuario", "tipo": "pregunta", "critico": true },
+      { "texto": "Escribir el worker de correo", "quien": "Claude", "tipo": "pendiente", "critico": false },
+      { "texto": "Pedir acceso a la cola de producción", "quien": "usuario", "tipo": "bloqueo", "critico": false }
+    ],
+    "errores": [
+      { "cuando": "04-dic 10:12", "que": "El publicador fallaba con <script>alert(1)</script> en el nombre de la cola", "arreglo": "Validar el nombre antes de conectar." }
+    ],
+    "inconsistencias": ["Se reportan 41 pruebas OK a las 10:30 y 38 a las 11:05, sin explicación."],
+    "datos": [
+      { "etiqueta": "Rama", "valor": "feat/colas" },
+      { "etiqueta": "Commit", "valor": "abc1234" }
+    ],
+    "repos": [ { "ruta": "/tmp/facturas", "rama": "feat/colas", "base": "origin/main" } ]
+  },
+  "recoleccion": {
+    "repos": [
+      { "i": 0, "ruta": "/tmp/facturas", "nombre": "servicio-facturas", "rama": "feat/colas", "base": "origin/main",
+        "commits": [ { "corto": "abc1234", "hash": "abc1234abc1234abc1234abc1234abc1234abc1", "fecha": "2026-12-03T16:30:00-03:00", "msg": "Contrato del evento y tabla de envíos" } ],
+        "sin_commit": true }
+    ],
+    "archivos": [
+      { "id": "r0_abc1234_0", "repo": 0, "origen": "abc1234", "ruta": "migrations/002_envios.sql", "nuevo": true, "borrado": false, "mas": 6, "menos": 0, "n_hunks": 1 },
+      { "id": "r0_wt_1", "repo": 0, "origen": "wt", "ruta": "src/publicador.js", "nuevo": true, "borrado": false, "mas": 8, "menos": 0, "n_hunks": 1 },
+      { "id": "r0_wt_2", "repo": 0, "origen": "wt", "ruta": "src/api/facturas.js", "nuevo": false, "borrado": false, "mas": 3, "menos": 4, "n_hunks": 1 }
+    ],
+    "hunks": {
+      "r0_abc1234_0_h0": { "archivo": "r0_abc1234_0", "header": "@@ -0,0 +1,6 @@", "lineas": [["+", "CREATE TABLE envios ("], ["+", "  factura_id BIGINT PRIMARY KEY,"], ["+", "  estado TEXT NOT NULL DEFAULT 'pendiente',"], ["+", "  intentos INT NOT NULL DEFAULT 0,"], ["+", "  actualizado TIMESTAMP"], ["+", ");"]] },
+      "r0_wt_1_h0": { "archivo": "r0_wt_1", "header": "@@ -0,0 +1,8 @@", "lineas": [["+", "export async function publicarFactura(cola, factura) {"], ["+", "  if (!/^[a-z.]+$/.test(cola.nombre)) throw new Error('nombre de cola inválido');"], ["+", "  const evento = { tipo: 'factura_emitida', id: factura.id, version: 1 };"], ["+", "  await cola.enviar(evento, { clave: String(factura.id) });"], ["+", "  return evento;"], ["+", "}"], ["+", "// <script>alert('x')</script> en un comentario"], ["+", ""]] },
+      "r0_wt_2_h0": { "archivo": "r0_wt_2", "header": "@@ -20,7 +20,6 @@ export async function emitir(req, res) {", "lineas": [[" ", "  const factura = await guardar(req.body);"], ["-", "  await correo.enviar(factura);"], ["-", "  await contabilidad.registrar(factura);"], ["+", "  await publicarFactura(cola, factura);"], [" ", "  res.status(201).json(factura);"], ["-", "  // TODO: reintentos"], ["+", "  // los reintentos los maneja la cola"], [" ", "}"]] }
+    },
+    "huella": "ejemplo0000000001"
+  },
+  "codigo_haiku": {
+    "titulo": "El servicio deja de llamar al correo y a contabilidad y publica un evento",
+    "grupos": [
+      { "id": "api", "nombre": "Servicio de facturas" },
+      { "id": "cola", "nombre": "Cola de mensajes" },
+      { "id": "workers", "nombre": "Workers" },
+      { "id": "datos", "nombre": "Datos" }
+    ],
+    "piezas": [
+      { "id": "api_facturas", "nombre": "API de facturas", "detalle": "emitir()", "grupo": "api", "estado": "cambiado", "fase": "Fase 2", "origen": "sin commit", "archivos": ["r0_wt_2"], "que": "El endpoint ya no espera al correo ni a contabilidad.", "porque": "Esas llamadas hacían fallar la factura cuando el servicio de destino caía.", "antes": ["Guarda la factura", "Llama al correo", "Llama a contabilidad", "Responde 201"], "despues": ["Guarda la factura", "Publica el evento", "Responde 201"], "hunks": ["r0_wt_2_h0"], "explicacion": "Antes emitir() esperaba dos llamadas externas. Ahora publica un evento y responde; lo demás ocurre fuera de la petición." },
+      { "id": "publicador", "nombre": "Publicador", "detalle": "publicarFactura()", "grupo": "api", "estado": "agregado", "fase": "Fase 2", "origen": "sin commit", "archivos": ["r0_wt_1"], "que": "Arma y envía el evento factura_emitida.", "porque": "", "antes": [], "despues": ["Valida el nombre de la cola", "Arma el evento versionado", "Lo envía con la clave de factura"], "hunks": ["r0_wt_1_h0"], "explicacion": "Usa el id de factura como clave para que un worker pueda descartar duplicados." },
+      { "id": "cola_eventos", "nombre": "Cola de eventos", "detalle": "facturas.emitidas", "grupo": "cola", "estado": "agregado", "fase": "Fase 1", "origen": "abc1234", "archivos": [], "que": "Buzón con entrega al menos una vez.", "porque": "", "antes": [], "despues": [], "hunks": [], "explicacion": "" },
+      { "id": "dlq", "nombre": "Dead-letter", "detalle": "fallidos", "grupo": "cola", "estado": "pendiente", "fase": "Fase 3", "origen": "", "archivos": [], "que": "Guarda lo que agota reintentos.", "porque": "", "antes": [], "despues": [], "hunks": [], "explicacion": "" },
+      { "id": "worker_correo", "nombre": "Worker de correo", "detalle": "aún no existe", "grupo": "workers", "estado": "pendiente", "fase": "Fase 3", "origen": "", "archivos": [], "que": "Enviará el correo.", "porque": "", "antes": [], "despues": [], "hunks": [], "explicacion": "" },
+      { "id": "llamada_sync", "nombre": "Llamada síncrona", "detalle": "correo y contabilidad", "grupo": "api", "estado": "quitado", "fase": "Fase 2", "origen": "sin commit", "archivos": [], "que": "Las dos llamadas directas.", "porque": "", "antes": [], "despues": [], "hunks": [], "explicacion": "" },
+      { "id": "tabla_envios", "nombre": "Tabla envíos", "detalle": "migración 002", "grupo": "datos", "estado": "agregado", "fase": "Fase 1", "origen": "abc1234", "archivos": ["r0_abc1234_0"], "que": "Estado de cada envío.", "porque": "", "antes": [], "despues": ["Una fila por factura", "Estado e intentos"], "hunks": ["r0_abc1234_0_h0"], "explicacion": "Permite saber qué facturas aún no tienen correo enviado." },
+      { "id": "tabla_facturas", "nombre": "Tabla facturas", "detalle": "sin cambios", "grupo": "datos", "estado": "sin_cambio", "fase": "", "origen": "", "archivos": [], "que": "Sigue igual.", "porque": "", "antes": [], "despues": [], "hunks": [], "explicacion": "" }
+    ],
+    "flujos": [
+      { "de": "api_facturas", "a": "publicador", "verbo": "publica", "estado": "agregado" },
+      { "de": "publicador", "a": "cola_eventos", "verbo": "encola", "estado": "agregado" },
+      { "de": "cola_eventos", "a": "worker_correo", "verbo": "consume", "estado": "pendiente" },
+      { "de": "cola_eventos", "a": "dlq", "verbo": "reintentos agotados", "estado": "pendiente" },
+      { "de": "api_facturas", "a": "llamada_sync", "verbo": "llamaba", "estado": "quitado" },
+      { "de": "worker_correo", "a": "tabla_envios", "verbo": "registra", "estado": "pendiente" },
+      { "de": "api_facturas", "a": "tabla_facturas", "verbo": "guarda", "estado": "sin_cambio" }
+    ],
+    "clave": ["api_facturas", "publicador", "tabla_envios"],
+    "dudas": ["El diff no muestra dónde se crea la cola; solo su nombre."]
+  }
+}

@@ -6,6 +6,53 @@ cada versión se anota en los dos.
 
 ## [Sin publicar]
 
+### Agregado
+- **Espacio de trabajo por chat** (`src/espacio/`, `src/static/espacio.js`): un botón en la cabecera (tecla `w`) abre
+  un modal con el estado vivo del chat. Switch por chat, apagado por defecto (`agent_session_meta.espacio`). Con el
+  switch prendido, Haiku lo actualiza al final de cada turno con lo nuevo de la transcripción (`contenido.mjs`):
+  - **Ahora** (línea de estado, alerta, plan con sus fases, pregunta abierta y pendientes), **plano vivo** de la
+    arquitectura (grupos, piezas por estado y detalle por pieza), **antes · ahora · después**, **mediciones**,
+    **mapa de riesgos** (probabilidad × impacto) y **preguntas y respuestas**, que se arman de esos mismos datos.
+  - **Código**: si el chat cambia código, el panel lee los diffs con git (solo lectura: commits desde la base y lo
+    sin commit) de los repos que detecta la conversación (`codigo.mjs`). Cuando su huella cambia, una segunda llamada
+    a Haiku explica cada pieza (agregada, cambiada, quitada…) con su flujo antes y después. Los hunks se muestran tal
+    cual salen de git. Al final, un **plano de cambios** de la arquitectura completa.
+  - El plan del modo plan se guarda literal. Versiones anteriores (cambios de plan o arquitectura) en
+    `agent_session_espacio_hist`. La página la arma `pagina.mjs` (HTML propio, sin librerías) y sigue el tema del panel.
+  - Rutas: `GET /api/sesiones/<id>/espacio[/pagina|/hist]`, `POST /api/sesiones/<id>/espacio/ahora`.
+- **Espacio del proyecto** (`src/espacio/proyecto.mjs`): la vista global de un pseudoproyecto (botón «Espacio del
+  proyecto» en la vista de proyectos). Objetivo, todas las fases de punta a punta con su estado y evidencia, plano
+  completo, antes · ahora · después del sistema, mediciones, riesgos, los chats que lo empujan (qué fase avanza cada
+  uno) y el código de todos los repos de sus chats.
+  - **Derivado**: lo arma Sonnet desde la ficha, los hilos, `proyecto.json` y los espacios de sus chats; no lee
+    conversaciones ni escribe en la ficha. Cada pasada se rehace solo desde las fuentes (el espacio vigente no va en el
+    prompt, así un error no se hereda) y el **ancla** conserva objetivo, nombres y orden de las fases mientras la
+    ficha no cambie.
+  - Se pone al día solo cuando cambian sus fuentes (huella de ficha, hilos y versiones de los espacios de chat), como
+    mucho cada 10 min, en el mismo turno que los espacios de chat.
+  - **Sonnet por defecto** para la pasada del proyecto (`PANEL_ESPACIO_PROYECTO_MODEL`; `escriba` usa el modelo del
+    escribano): con un proyecto real costó casi lo mismo que Haiku y sintetizó bien mediciones, plano e inconsistencias.
+  - **Los commits salen de git**: la pasada recibe los commits de cada rama (y lo sin commit) y esos hashes mandan
+    sobre los que citen la ficha o los hilos.
+  - Tablas `agent_project_espacio` y `agent_project_espacio_hist`. Rutas: `GET /api/flujos/<slug>/espacio[/pagina|/hist]`,
+    `POST /api/flujos/<slug>/espacio/ahora` y `/activo`.
+
+- **Pizarra de arquitectura por proyecto** (`src/pizarra/`, `src/rutas/pizarra.mjs`): grupo «Pizarra» en el espacio
+  del proyecto. Abre el tablero + espejo del código + recorrido numerado en otra pestaña, rehace la copia del código
+  (git de solo lectura) y regenera el recorrido con Sonnet alto. Lo propio de cada producto (arquitectura y flujos) es
+  dato del proyecto (`flujos_def.js` vía `Flujos.definir`), no código del panel. Importación:
+  `scripts/pizarra_importar.mjs`. Rutas: `GET /api/flujos/<slug>/pizarra/[estado|<archivo>]`,
+  `POST /api/flujos/<slug>/pizarra/codigo` y `/recorrido`.
+- `escriba.runClaude` acepta `esfuerzo` (`--effort`); con esfuerzo el pensamiento queda prendido.
+
+### Cambiado
+- **El espacio del proyecto usa Sonnet con esfuerzo alto** (`PANEL_ESPACIO_PROYECTO_EFFORT`, `off` para volver atrás):
+  en una comparación a ciegas fue la mejor relación calidad/precio. Tiempo máximo de la pasada: 10 min.
+- **El espacio de un chat que pertenece a un proyecto queda acotado** a lo que hace ese chat: una franja arriba dice
+  qué fase del proyecto avanza (nombre exacto de la lista del proyecto) y enlaza al espacio del proyecto; el plano, la
+  historia, las mediciones y los riesgos se vacían (viven en el proyecto). El modal tiene «Ver proyecto» y vuelta atrás.
+- `escriba.runClaude` acepta `{ modelo }` para cambiar el modelo en una llamada.
+
 ## [0.2.0] - 2026-12-09
 
 ### Agregado

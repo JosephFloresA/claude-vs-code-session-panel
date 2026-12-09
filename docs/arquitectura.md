@@ -37,7 +37,7 @@ flowchart LR
 
 | Dónde | Qué |
 |---|---|
-| `panel.db` (SQLite, `node:sqlite`) | Lo que decides en el panel: fijar, archivar, notas, título propio, «visto», auto-aceptar. |
+| `panel.db` (SQLite, `node:sqlite`) | Lo que decides en el panel: fijar, archivar, notas, título propio, «visto», auto-aceptar, espacio de trabajo. También el espacio de trabajo de cada chat (`agent_session_espacio`) y de cada proyecto (`agent_project_espacio`), con sus versiones anteriores (`*_hist`). |
 | Carpeta de proyectos | Fichas e hilos. Cada cambio es un commit con su autor (`panel`, `escriba`, `chat`); las ediciones externas se barren cada minuto. |
 | Adjuntos | Archivos que mandas a un chat desde el panel; se borran a los 30 días. |
 
@@ -56,6 +56,11 @@ flowchart LR
 | `costos.mjs` | Caché por sesión (vigente, por vencer, cuánto cuesta volver y cada mensaje) y análisis del mes (`/api/costos`). Supuestos medidos: caché de 1 h, ~10 llamadas por mensaje, costo de una llamada ≈ 2× su lectura de caché. |
 | `permisos.mjs`, `teclado.mjs`, `*.ps1` | Aprobar, enviar y cerrar pestañas con UI Automation; una sola cola para no pelear por el foco. |
 | `flujos/` | Proyectos: `modelo` (lectura), `cambios` (escrituras), `historial` (git), `escriba` (resúmenes con `claude -p`), `aprendizajes` (No repetir y Reglas aprendidas), `sugerir`, `abrir`, `terminar`, `ado`. |
+| `espacio/espacio.mjs` | Espacio de trabajo por chat (switch en la cabecera, apagado por defecto). Al final de cada turno, Haiku (`escriba.runClaude`) recibe el espacio vigente y lo nuevo de la transcripción y devuelve el espacio completo en JSON (esquema en `contenido.mjs`). El plan del modo plan (`ExitPlanMode`) se guarda literal. `PANEL_ESPACIO=0/1` lo fuerza. |
+| `espacio/codigo.mjs` | Pasada de código: lee con git (`execFile`, solo lectura) los commits desde la base y lo sin commit de los repos que trae el contenido; si la huella cambió, Haiku agrupa los archivos en piezas y elige qué hunks muestran el cambio. Los hunks se guardan tal cual git (`agent_session_espacio.codigo`). |
+| `pizarra/pizarra.mjs` | Pizarra de arquitectura por proyecto. Sirve la página (`pizarra/static/`, lista blanca de archivos) y sus datos desde `<DATA_DIR>/pizarra/<slug>/`; `datos.js` se arma vivo con `proyecto.datosPizarra`. Tareas en segundo plano, una por proyecto: `extraer.mjs` (proceso hijo, git de solo lectura, reemplaza `codigo/` de una vez) y `recorrido.mjs` (Sonnet alto vía `escriba.runClaude` con `--effort`; trozos de 16, 3 en paralelo, validación y un reintento por trozo). Rutas en `rutas/pizarra.mjs`. |
+| `espacio/proyecto.mjs` | Espacio del proyecto (vista global de un pseudoproyecto). Fuentes: ficha, hilos, `proyecto.json` y los espacios de los chats del proyecto (no las transcripciones). Corre en el tick de `espacio.mjs` cuando no hay chats pendientes y la huella de las fuentes cambió (mínimo 10 min entre pasadas). El vigente no vuelve al prompt; `anclarFases` conserva objetivo y fases mientras la ficha no cambie. Recibe los commits de git (`resumenGit`) como fuente de verdad. Modelo: Sonnet con esfuerzo alto por defecto (`PANEL_ESPACIO_PROYECTO_MODEL`, `PANEL_ESPACIO_PROYECTO_EFFORT`). Tablas `agent_project_espacio` y `agent_project_espacio_hist`. También dice a `espacio.mjs` a qué proyecto pertenece un chat, para acotar su espacio. |
+| `espacio/pagina.mjs` | Arma la página del espacio (HTML propio con CSS y JS en línea): ahora, plano, historia, mediciones, riesgos, preguntas, código y plano de cambios, con layout automático de los diagramas. |
 | `http/base.mjs`, `rutas/*.mjs` | Enrutador mínimo, cuerpo con límite, token en los POST; rutas agrupadas por área. |
 | `static/`, `dashboard.html` | Front sin build. |
 

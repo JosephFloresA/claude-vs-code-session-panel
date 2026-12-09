@@ -88,7 +88,7 @@ function renderLine(raw) {
 }
 
 /** Lee desde offset hasta el ultimo salto de linea completo. Corta en MAX_DELTA caracteres de texto. */
-function readDelta(file, offset) {
+export function readDelta(file, offset) {
   const size = fs.statSync(file).size;
   if (size <= offset) return { text: "", next: offset, size, first: null, last: null, more: false };
   const fd = fs.openSync(file, "r");
@@ -152,11 +152,16 @@ ${delta}
 </conversacion_nueva>`;
 }
 
-function runClaude(prompt, system = SYSTEM, timeoutMs = 180_000) {
+/** `pensar: false` apaga el razonamiento extendido (MAX_THINKING_TOKENS=0): en salidas JSON largas lo hace ~2x mas rapido y barato.
+ *  `modelo` cambia el del escribano solo para esta llamada (p. ej. el espacio del proyecto).
+ *  `esfuerzo` (low|medium|high|xhigh|max) pasa `--effort`; con esfuerzo el razonamiento queda prendido (pensar se ignora). */
+export function runClaude(prompt, system = SYSTEM, timeoutMs = 180_000, { pensar = true, modelo = null, esfuerzo = null } = {}) {
   return new Promise((resolve) => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_|CHROME_CRASHPAD|CLAUDECODE|CLAUDE_CODE_ENTRYPOINT)/i.test(k)));
-    const args = ["-p", "--model", MODEL, "--tools", "", "--system-prompt", system, "--setting-sources", "",
+    if (!pensar && !esfuerzo) env.MAX_THINKING_TOKENS = "0";
+    const args = ["-p", "--model", modelo || MODEL, "--tools", "", "--system-prompt", system, "--setting-sources", "",
       "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"];
+    if (esfuerzo) args.push("--effort", esfuerzo);
     let out = "", err = "";
     const ch = spawn(CLAUDE, args, { cwd: CWD, env, windowsHide: true });
     const timer = setTimeout(() => ch.kill(), timeoutMs);
