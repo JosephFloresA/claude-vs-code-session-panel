@@ -9,7 +9,11 @@
  *   GET  /api/pendientes               permisos/preguntas que esperan decision (deducidos del transcript)
  *   GET  /api/sesiones/<id>/detalle    ultimos intercambios
  *   GET  /api/sesiones/<id>/pendiente  que espera + clasificacion
- *   POST /api/sesiones/<id>/meta       { pinned?, archived?, note?, custom_title?, seen?, auto_accept? }
+ *   POST /api/sesiones/<id>/meta       { pinned?, archived?, note?, custom_title?, seen?, auto_accept?, espacio? }
+ *   GET  /api/sesiones/<id>/espacio    espacio de trabajo: { activo, contenido, version, estado, costo_usd } (espacio/espacio.mjs)
+ *   GET  /api/sesiones/<id>/espacio/pagina?hist=   la pagina (visual-explainer) del vigente o de una version anterior
+ *   GET  /api/sesiones/<id>/espacio/hist           versiones anteriores (cambios de plan o arquitectura)
+ *   POST /api/sesiones/<id>/espacio/ahora          actualizar ya, sin esperar el fin del turno
  *   POST /api/sesiones/<id>/enviar     { text }          (teclado.mjs; desactivado si config.keyboard = false)
  *   POST /api/sesiones/<id>/adjunto?name=  (cuerpo binario, 25 MB) → { path } en ADJUNTOS.dir (adjuntos.mjs)
  *   POST /api/sesiones/<id>/cerrar     (teclado.mjs: enfoca su pestaña, verifica el titulo y pulsa Ctrl+F4)
@@ -45,6 +49,7 @@ import { gestor } from "../agente.mjs";
 import { aliasModelo, escalamiento, marcarMotor, pendientePanel } from "../motor.mjs";
 import { procesosDeSesion } from "../core.mjs";
 import { analizarMes, marcarCache } from "../costos.mjs";
+import { historial, leerEspacio, paginaEspacio, pedirActualizacion } from "../espacio/espacio.mjs";
 
 const SID = "([0-9a-f-]{36})";
 const sid = (suffix) => new RegExp(`^\\/api\\/sesiones\\/${SID}\\/${suffix}$`, "i");
@@ -124,7 +129,21 @@ export function register(router) {
     try { p = delPanel(c.params[0]) ? pendientePanel(c.params[0]) : pendingRequest(c.params[0]); } catch {}
     c.json(200, p ?? { pending: false });
   });
-  router.post(sid("meta"), (c) => c.json(200, setSessionMeta(c.params[0], c.body)));
+  router.post(sid("meta"), (c) => {
+    const m = setSessionMeta(c.params[0], c.body);
+    if (c.body.espacio) pedirActualizacion(c.params[0]);   // al prenderlo, la primera pasada no espera el fin del turno
+    c.json(200, m);
+  });
+  router.get(sid("espacio"), (c) => c.json(200, leerEspacio(c.params[0])));
+  router.get(sid("espacio\/hist"), (c) => c.json(200, historial(c.params[0])));
+  router.post(sid("espacio\/ahora"), (c) => c.json(200, pedirActualizacion(c.params[0])));
+  router.get(sid("espacio\/pagina"), (c) => {
+    const id = c.params[0];
+    let row = null; try { row = sessionRow(id); } catch {}
+    const html = paginaEspacio(id, { hist: c.query.get("hist"), titulo: row?.title ?? null, workspace: row?.workspace ?? null, tema: c.query.get("tema") });
+    if (!html) { c.send(404, "text/html; charset=utf-8", "<!doctype html><meta charset=utf-8><p style='font:14px system-ui;padding:24px;color:#64748b'>Todavía no hay espacio de trabajo para este chat.</p>"); return; }
+    c.send(200, "text/html; charset=utf-8", html);
+  });
   router.post(sid("enviar"), async (c) => {
     const id = c.params[0], text = String(c.body.text ?? "");
     if (!delPanel(id)) { c.json(200, await sendToSession(id, text)); return; }

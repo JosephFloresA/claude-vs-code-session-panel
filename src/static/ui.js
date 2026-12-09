@@ -121,6 +121,7 @@ export function badges(r, { pin = true } = {}) {
   if (r.conflicts?.length) h += `<span class="pill conflict" title="Otra sesión editó los mismos archivos">${icon("alert", { size: 13 })}conflicto</span>`;
   else if (r.repo_choques?.length) h += `<span class="pill esperando" title="Otra sesión abierta edita el mismo repo (${esc(r.repo_choques.map((c) => c.repo).join(", "))}): comparten árbol de trabajo y rama">${icon("branch", { size: 13 })}mismo repo</span>`;
   if (pin && r.pinned) h += `<span class="pill pinned" title="Fijada">${icon("pin", { size: 13 })}fijada</span>`;
+  if (r.espacio) h += `<span class="pill" title="Espacio de trabajo activo: Haiku lo actualiza en cada turno">${icon("kanban", { size: 13 })}espacio</span>`;
   if (r.incognito) h += `<span class="pill" title="Incógnito: no entra a proyectos ni al escribano; se borra al cerrarla">${icon("incognito", { size: 13 })}incógnito</span>`;
   if (esOtro(r)) h += `<span class="pill" title="${esc(AVISO_OTRO)}">${icon("terminal", { size: 13 })}otro proceso</span>`;
   if (esPanel(r)) h += `<span class="pill panelpill" title="Corre con el CLI de Claude (claude -p) en segundo plano, no en VS Code${r.panel?.vivo ? "" : ". Proceso dormido: tu próximo mensaje lo retoma"}">${icon("terminal", { size: 13 })}CLI${r.panel?.vivo ? "" : " · dormida"}</span>`;
@@ -497,6 +498,7 @@ function renderDetailInner(r, host, { prevTl, scroll }) {
           ${ibtn("pin", "pin", r.pinned ? "Soltar" : "Fijar", "p", r.pinned ? `data-on="1"` : "")}
           ${ibtn("note", "note", "Nota", "n")}
           ${ibtn("autoaccept", "zap", r.auto_accept ? "Aceptación automática: ACTIVA (clic para apagar)" : "Aceptar automáticamente los permisos de esta sesión (menos preguntas)", "", r.auto_accept ? `data-on="1"` : "")}
+          ${ibtn("espacio", "kanban", r.espacio ? "Espacio de trabajo: ACTIVO, se actualiza en cada turno (w)" : "Espacio de trabajo: plan, arquitectura y estado del chat (w)", "", r.espacio ? `data-on="1"` : "")}
           ${ibtn("rename", "pencil", "Renombrar", "r")}
           ${ibtn(r.archived ? "unarchive" : "archive", r.archived ? "unarchive" : "archive", r.archived ? "Desarchivar" : "Archivar", "a")}
           ${ibtn("copy", "copy", `Copiar claude --resume ${r.session_id}`, "c")}

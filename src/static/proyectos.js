@@ -9,6 +9,7 @@ import { STATE_LABEL } from "./store.js";
 import { CFG } from "./config.js";
 import { api, copy, editarHilo, editarInstrucciones, moverHilo, nombreHilo, nuevoHilo, nuevoProyecto, prompts, sacarHilo } from "./proyectos-dialogos.js";
 import { PERFILES } from "./perfiles.js";
+import { abrirEspacioProyecto } from "./espacio.js";
 import { mountHistorial } from "./proyectos-historial.js";
 import { historiasCard, metaClick, tagChips, tagFilterHtml, tagsEditHtml, toggleTemas, wireMeta } from "./proyectos-meta.js";
 
@@ -164,6 +165,7 @@ function detailHtml(p) {
       <div class="vname"><b>${esc(p.title)}</b><span class="mono muted">${esc(p.path)}</span></div><span class="spacer"></span>
       <button class="btn primary" data-copy="retomar" title="Abre un chat en ${esc(L)} con el prompt y lo envía (Shift+clic: solo copiar)">${icon("external")}Retomar proyecto</button>
       <button class="btn" data-copy="nuevo" title="Crea el hilo y, si quieres, abre su chat en ${esc(L)}">${icon("plus")}Nuevo hilo</button>
+      ${p.sueltos ? "" : `<button class="btn" data-espacio-proy="${esc(p.slug)}" title="Vista global: objetivo, todas las fases, plano completo, antes · ahora · después, riesgos y el código de todos sus repos">${icon("kanban")}Espacio del proyecto</button>`}
       <button class="btn" data-copy="consolidar" title="Abre la consolidación en ${esc(L)} (Shift+clic: solo copiar)">${icon("rotate")}Consolidar ficha</button>
       <button class="btn ghost" data-archivar="${p.archivado ? "0" : "1"}" title="${p.archivado ? "Volver a mostrarlo en la lista y en los avisos" : "Ocultarlo de la lista y silenciar sus avisos (no borra nada)"}">${icon(p.archivado ? "unarchive" : "archive")}${p.archivado ? "Desarchivar" : "Archivar"}</button>
     </div>
@@ -340,6 +342,8 @@ export function proyectos(host, rows, ctx) {
     if (chp && !e.target.closest("[data-vsonly]") && !(e.ctrlKey || e.metaKey || e.shiftKey) && ctx.openChat) {
       e.preventDefault(); ctx.openChat(chp.dataset.chatpanel); return;
     }
+    const esp = e.target.closest("[data-espacio-proy]");
+    if (esp) { abrirEspacioProyecto(esp.dataset.espacioProy); return; }
     const tabEl = e.target.closest("[data-tab]");
     const pjEl = e.target.closest("[data-pj]");
     const gd = e.target.closest("[data-guardar]");

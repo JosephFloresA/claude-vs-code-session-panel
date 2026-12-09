@@ -1,0 +1,104 @@
+/* Base común de las 10 propuestas del espacio de trabajo.
+   Tokens y tipografía del registro "instrument" de visual-explainer (Geist + Geist Mono, casi negro y ámbar).
+   Oscuro por defecto; claro con prefers-color-scheme o <html data-theme="light">. */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+
+:root {
+  color-scheme: dark;
+  --t-label: .75rem; --t-small: .875rem; --t-body: 1rem; --t-lead: 1.2rem; --t-h2: 1.5rem; --t-h1: clamp(1.9rem, 4vw, 2.9rem);
+  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem;
+  --r-1: 4px; --r-2: 10px;
+  --ease: cubic-bezier(.16,1,.3,1);
+  --bg: #0b0d0c; --surface: #121614; --surface-2: #171c19; --border: #1f2522; --border-bright: #5e6662;
+  --text: #e6ebe8; --text-dim: #919d97; --accent: #f2a93b; --accent-dim: rgba(242,169,59,.14);
+  --ok: #6fcf97; --warn: #e8c547; --risk: #ef6f5c; --info: #6cb6e0;
+  --ok-dim: rgba(111,207,151,.13); --warn-dim: rgba(232,197,71,.13); --risk-dim: rgba(239,111,92,.13); --info-dim: rgba(108,182,224,.13);
+  --lift: rgb(0 0 0 / .45);
+  --font-body: 'Geist', 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --stage: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.5px) 0 0 / 20px 20px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f4f5f3; --surface: #ffffff; --surface-2: #f9faf8; --border: #dfe3e0; --border-bright: #888e8b;
+    --text: #121614; --text-dim: #545e59; --accent: #955700; --accent-dim: rgba(149,87,0,.12);
+    --ok: #1c7443; --warn: #7a5e00; --risk: #b0341e; --info: #1a6890;
+    --ok-dim: rgba(28,116,67,.10); --warn-dim: rgba(122,94,0,.10); --risk-dim: rgba(176,52,30,.10); --info-dim: rgba(26,104,144,.10);
+    --lift: rgb(18 22 20 / .12);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f3; --surface: #ffffff; --surface-2: #f9faf8; --border: #dfe3e0; --border-bright: #888e8b;
+  --text: #121614; --text-dim: #545e59; --accent: #955700; --accent-dim: rgba(149,87,0,.12);
+  --ok: #1c7443; --warn: #7a5e00; --risk: #b0341e; --info: #1a6890;
+  --ok-dim: rgba(28,116,67,.10); --warn-dim: rgba(122,94,0,.10); --risk-dim: rgba(176,52,30,.10); --info-dim: rgba(26,104,144,.10);
+  --lift: rgb(18 22 20 / .12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--text); font: 400 var(--t-body)/1.55 var(--font-body); -webkit-font-smoothing: antialiased; text-wrap: pretty; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--accent-dim); color: var(--text); padding: .05em .35em; border-radius: var(--r-1); overflow-wrap: anywhere; }
+h1 { font-size: var(--t-h1); line-height: 1.08; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
+h2 { font-size: var(--t-h2); line-height: 1.2; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
+h3 { font-size: var(--t-body); line-height: 1.3; font-weight: 600; }
+.eyebrow { font: 600 var(--t-label) var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.label { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.lead { font-size: var(--t-lead); line-height: 1.45; color: var(--text-dim); }
+.lead b { color: var(--text); font-weight: 600; }
+.dim { color: var(--text-dim); }
+.small { font-size: var(--t-small); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* tarjeta y chips */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-2); padding: var(--s-4); }
+.chip { display: inline-flex; align-items: center; gap: .35em; font: 500 var(--t-label) var(--font-mono); padding: .15em .55em; border-radius: 99px; border: 1px solid var(--border); color: var(--text-dim); white-space: nowrap; }
+.chip::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: currentColor; }
+.chip.ok { color: var(--ok); background: var(--ok-dim); border-color: transparent; }
+.chip.warn { color: var(--warn); background: var(--warn-dim); border-color: transparent; }
+.chip.risk { color: var(--risk); background: var(--risk-dim); border-color: transparent; }
+.chip.info { color: var(--info); background: var(--info-dim); border-color: transparent; }
+.chip.acc { color: var(--accent); background: var(--accent-dim); border-color: transparent; }
+.chip.plain::before { display: none; }
+
+/* tabla */
+.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.tabla th { text-align: left; font: 600 var(--t-label) var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border-bright); }
+.tabla td { padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border); vertical-align: top; }
+
+/* marco: simula la cabecera del modal del panel (no es parte de la página que arma Haiku) */
+.marco { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); font-size: var(--t-small); }
+.marco .t { font-weight: 600; }
+.marco .sw { display: inline-flex; align-items: center; gap: .4em; color: var(--text-dim); }
+.marco .sw i { width: 28px; height: 16px; border-radius: 99px; background: var(--ok); position: relative; display: inline-block; }
+.marco .sw i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); }
+.marco .sp { flex: 1; }
+.marco .prop { font: 600 var(--t-label) var(--font-mono); color: var(--accent); border: 1px solid var(--accent); border-radius: 99px; padding: .1em .6em; }
+.marco button { font: inherit; color: var(--text-dim); background: none; border: 1px solid var(--border); border-radius: var(--r-1); padding: .15em .6em; cursor: pointer; }
+.marco button:hover { color: var(--text); border-color: var(--border-bright); }
+
+/* diagramas SVG con el aspecto de visual-explainer: nodo = rect con borde, nombre en sans y detalle en mono */
+svg.dg { width: 100%; height: auto; display: block; overflow: visible; }
+.dg .stage { fill: none; }
+.dg .n rect { fill: var(--surface); stroke: var(--border-bright); stroke-width: 1; }
+.dg .n.acc rect { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.dg .n.ok rect { stroke: var(--ok); }
+.dg .n.warn rect { stroke: var(--warn); stroke-dasharray: 4 3; }
+.dg .n.risk rect { stroke: var(--risk); }
+.dg .n.ghost rect { stroke-dasharray: 3 3; fill: transparent; }
+.dg .n .nm { fill: var(--text); font: 600 13px var(--font-body); }
+.dg .n .dt { fill: var(--text-dim); font: 500 10.5px var(--font-mono); }
+.dg .e { fill: none; stroke: var(--border-bright); stroke-width: 1.3; marker-end: url(#flecha); }
+.dg .e.acc { stroke: var(--accent); marker-end: url(#flecha-acc); }
+.dg .e.dash { stroke-dasharray: 5 4; }
+.dg .el { fill: var(--text-dim); font: 500 10.5px var(--font-mono); }
+.dg .grp { fill: none; stroke: var(--border); stroke-dasharray: 2 4; }
+.dg .grpl { fill: var(--text-dim); font: 600 10px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.dg .flecha { fill: var(--border-bright); }
+.dg .flecha-acc { fill: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

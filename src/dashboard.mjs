@@ -36,10 +36,12 @@ import * as rutasSesiones from "./rutas/sesiones.mjs";
 import * as rutasFlujos from "./rutas/flujos.mjs";
 import * as rutasLan from "./rutas/lan.mjs";
 import * as rutasJefe from "./rutas/jefe.mjs";
+import * as rutasPizarra from "./rutas/pizarra.mjs";
 import { cerrarLan, configurarLan } from "./lan.mjs";
 import { gestor, versionCli } from "./agente.mjs";
 import { startAutoAccept } from "./teclado.mjs";
 import { startEscriba } from "./flujos/escriba.mjs";
+import { startEspacio } from "./espacio/espacio.mjs";
 import { startIncognito } from "./incognito.mjs";
 import { startHerencia } from "./herencia.mjs";
 import { startHistorial } from "./flujos/historial.mjs";
@@ -51,7 +53,7 @@ setMode(false);
 
 const token = createToken();
 const router = createRouter({ token });
-for (const m of [rutasPanel, rutasSesiones, rutasFlujos, rutasLan, rutasJefe]) m.register(router, { token });
+for (const m of [rutasPanel, rutasSesiones, rutasFlujos, rutasLan, rutasJefe, rutasPizarra]) m.register(router, { token });
 
 const server = http.createServer(async (req, res) => {
   const host = String(req.headers.host ?? "").toLowerCase();
@@ -86,6 +88,7 @@ server.listen(PORT, "127.0.0.1", () => {
   configurarLan(atender);   // celular en el Wi-Fi de casa, si se prendio en Ajustes › Celular
   startHistorial();    // flujos/ en git: commit por cambio + barrido de ediciones externas cada minuto
   startEscriba();      // mantiene hilos/*.md desde las transcripciones
+  startEspacio();      // espacio de trabajo de los chats con el switch prendido
   startAutoAccept();   // solo perfil real
   startHerencia(rutasFlujos.asignarHija);   // «Seguir desde la ficha»: la sesión nueva hereda los atributos de la anterior
   startIncognito({ esPropia: (sid) => CLI_SESIONES.on && gestor.esPropia(sid) });   // borra los chats incógnito al cerrarse

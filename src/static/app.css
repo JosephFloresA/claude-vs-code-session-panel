@@ -1013,3 +1013,31 @@ button.pj-ovhead:hover { color: var(--text-2); }
 .voz.decidiendo .voz-h svg { color: var(--amber); }
 @keyframes voz-pulso { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { #btn-voz.vivo, .voz.escuchando .voz-h svg { animation: none; } }
+
+/* Espacio de trabajo de un chat (espacio.js): modal con la pagina que arma Haiku */
+dialog.espacio { width: min(1180px, 96vw); height: 92vh; max-width: none; display: flex; flex-direction: column; overflow: hidden; }
+dialog.espacio:not([open]) { display: none; }
+dialog.espacio .dh { flex-wrap: wrap; }
+dialog.espacio .ew-cuerpo { flex: 1; min-height: 0; display: flex; }
+dialog.espacio iframe { flex: 1; width: 100%; border: 0; background: var(--surface); }
+dialog.espacio .ew-vacio { margin: auto; max-width: 520px; padding: 24px; text-align: center; }
+dialog.espacio .ew-hist { max-width: 190px; }
+dialog.espacio .dh h2 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ew-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; user-select: none; }
+.ew-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.ew-switch span { width: 32px; height: 18px; border-radius: 9px; background: var(--line-2); position: relative; transition: background .15s; flex: none; }
+.ew-switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.ew-switch input:checked + span { background: var(--green, #16a34a); }
+.ew-switch input:checked + span::after { transform: translateX(14px); }
+.ew-switch input:focus-visible + span { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
+.ew-switch input:disabled + span { opacity: .5; }
+.ew-estado.err { color: var(--red, #dc2626); cursor: help; }
+.ew-estado.vivo::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green, #16a34a); margin-right: 6px; animation: ew-late 1.2s ease-in-out infinite; }
+@keyframes ew-late { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .ew-estado.vivo::before { animation: none; } }
+.ew-pizarra { display: inline-flex; align-items: center; gap: 4px; padding-left: 6px; border-left: 1px solid var(--border, #e2e8f0); }
+.ew-pizarra[hidden] { display: none; }
+#ew-piz-estado { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ew-piz-estado.err { color: var(--red, #dc2626); cursor: help; }
+#ew-piz-estado.vivo::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green, #16a34a); margin-right: 6px; animation: ew-late 1.2s ease-in-out infinite; }
+@media (max-width: 700px) { dialog.espacio { width: 100vw; height: 100vh; border-radius: 0; } }

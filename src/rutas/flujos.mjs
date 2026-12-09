@@ -17,6 +17,11 @@
  *   POST /api/flujos/asignar                      { session, project, hilo, nuevo_hilo, objetivo, reciente }
  *   POST /api/flujos/desasignar                   { session }
  *   GET  /api/flujos/sesion/<id>                  estado del escribano para esa sesion
+ *   GET  /api/flujos/<slug>/espacio               espacio del proyecto: { on, activo, contenido, version, estado, chats[] } (espacio/proyecto.mjs)
+ *   GET  /api/flujos/<slug>/espacio/pagina?hist=&tema=   su pagina
+ *   GET  /api/flujos/<slug>/espacio/hist          versiones anteriores
+ *   POST /api/flujos/<slug>/espacio/ahora         actualizar ya (lo crea si no existe)
+ *   POST /api/flujos/<slug>/espacio/activo        { activo } actualizacion automatica cuando cambian sus fuentes
  *   POST /api/flujos/sesion/guardar               { session }  fuerza su pasada del escribano
  *   POST /api/flujos/sesion/terminar              { session, cerrar? }  hilo → ficha → cierra la pestaña (flujos/terminar.mjs)
  *   GET  /api/flujos/sesion/<id>/terminar         progreso de ese cierre (paso, detalle, error)
@@ -48,9 +53,12 @@ import { asignaciones } from "../flujos/sugerir.mjs";
 import { detectarChoques } from "../choques.mjs";
 import { openInVsCode } from "../flujos/abrir.mjs";
 import { estadoTerminar, terminar } from "../flujos/terminar.mjs";
+import { activarProyecto, historialProyecto, leerProyecto, paginaProyecto, pedirProyecto } from "../espacio/proyecto.mjs";
 
 const sesiones7d = () => collectSessions({ hours: 168, includeArchived: true }).sessions;
 const SIDP = /^\/api\/flujos\/sesion\/([0-9a-f-]{36})$/i;
+const PESP = (suf = "") => new RegExp(`^/api/flujos/([\\w.-]+)/espacio${suf}$`, "i");
+const conSlug = (fn) => (c) => { try { fn(c); } catch (e) { c.json(400, { ok: false, reason: e.message }); } };
 const SIDT = /^\/api\/flujos\/sesion\/([0-9a-f-]{36})\/terminar$/i;
 
 /** Quita el texto completo (se pide aparte con /api/flujos/texto): de ~330 KB a ~30 KB por consulta. */
@@ -142,6 +150,15 @@ export function register(router) {
   });
   router.post("/api/flujos/desasignar", (c) => c.json(200, desasignarSesion(c.body.session)));
   router.get(SIDP, (c) => c.json(200, estadoSesion(c.params[0].toLowerCase())));
+  router.get(PESP(), conSlug((c) => c.json(200, leerProyecto(c.params[0]))));
+  router.get(PESP("/hist"), conSlug((c) => c.json(200, historialProyecto(c.params[0]))));
+  router.post(PESP("/ahora"), conSlug((c) => c.json(200, pedirProyecto(c.params[0]))));
+  router.post(PESP("/activo"), conSlug((c) => c.json(200, activarProyecto(c.params[0], c.body.activo !== false))));
+  router.get(PESP("/pagina"), conSlug((c) => {
+    const html = paginaProyecto(c.params[0], { hist: c.query.get("hist"), tema: c.query.get("tema") });
+    if (!html) { c.send(404, "text/html; charset=utf-8", "<!doctype html><meta charset=utf-8><p style='font:14px system-ui;padding:24px;color:#64748b'>Este proyecto todavía no tiene espacio. Ábrelo desde la vista de proyectos del panel.</p>"); return; }
+    c.send(200, "text/html; charset=utf-8", html);
+  }));
   router.post("/api/flujos/sesion/guardar", (c) => c.json(200, forceSesion(String(c.body.session ?? "").toLowerCase())));
   router.post("/api/flujos/sesion/terminar", (c) => c.json(200, terminar(c.body.session, { cerrar: c.body.cerrar !== false })));
   router.get(SIDT, (c) => c.json(200, estadoTerminar(c.params[0])));

@@ -5,6 +5,37 @@ la API, configuración) está en el [CHANGELOG](CHANGELOG.md).
 
 ---
 
+## Próxima versión
+
+### ✨ Nuevo
+
+**Espacio de trabajo de un chat**
+- Un botón en la cabecera del chat (o la tecla `w`) abre su **espacio de trabajo**: qué se está haciendo ahora, el
+  plan con sus fases, un plano de la arquitectura, el código que cambió, los riesgos y las mediciones.
+- Viene apagado. Prende «Actualizar en cada turno» en los chats que quieras seguir: se pone al día solo al final de
+  cada respuesta, con un costo bajo por turno.
+- Si el chat es de un proyecto, el espacio muestra solo lo de ese chat y enlaza al espacio del proyecto.
+
+**Espacio del proyecto**
+- En la vista de proyectos, «Espacio del proyecto» muestra el panorama completo: objetivo, todas las fases con su
+  estado, el plano entero, cómo era antes y cómo queda, mediciones, riesgos y qué chats empujan cada fase.
+- Se arma solo desde la ficha, los hilos y los espacios de sus chats, y se pone al día cuando cambian. Nunca escribe
+  en la ficha.
+
+**Pizarra de arquitectura**
+- Desde el espacio del proyecto, «Pizarra» abre en otra pestaña un tablero del sistema, el código tal como queda con
+  el plan comparado con el de hoy, y un **recorrido numerado** que explica cada cambio: qué hace, cómo era antes, cómo
+  encaja y de dónde sale.
+- «Código» vuelve a copiar el código de los repos (solo lectura) y «Recorrido» reescribe las explicaciones.
+- Se activa por proyecto importando su modelo de arquitectura una vez (ver la guía de uso).
+
+### 🔧 Ajustado
+- **Explicaciones de mejor calidad:** el espacio del proyecto y el recorrido de la pizarra usan Sonnet con esfuerzo
+  alto. En una comparación a ciegas entre modelos dio casi la calidad del más caro a menos de la mitad del precio.
+  A cambio, cada pasada tarda algo más.
+
+---
+
 ## 0.2.0 · 9 de diciembre de 2026
 
 ### Lo destacado
