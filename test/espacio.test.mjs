@@ -117,7 +117,7 @@ test("parsearPatch: archivos nuevos, +/− y líneas de contexto", () => {
 test("recolectar: commits desde la base, cambios sin commit y archivos nuevos; huella estable", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "espacio-git-"));
   const g = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "pipe" });
-  g("init", "-q", "-b", "main"); g("config", "user.email", "t@e.st"); g("config", "user.name", "t"); g("config", "commit.gpgsign", "false");
+  g("init", "-q", "-b", "main"); g("config", "user.email", "t@example.com"); g("config", "user.name", "t"); g("config", "commit.gpgsign", "false");
   fs.writeFileSync(path.join(dir, "api.py"), "def crear(f):\n    procesar(f)\n");
   g("add", "."); g("commit", "-qm", "base");
   g("branch", "base-ref");

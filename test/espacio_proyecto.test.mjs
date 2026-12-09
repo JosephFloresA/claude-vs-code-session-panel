@@ -80,8 +80,8 @@ test("página de un chat de proyecto: franja con enlace y sin las secciones glob
 });
 
 test("página del proyecto: encabezado con el objetivo, chats y plano", () => {
-  const chats = [{ session_id: "11111111-1111-1111-1111-111111111111", title: "productor", hilo: "productor", alive: true, state: "trabajando", last_activity: "2026-12-05T10:00:00Z", fase: "Fase 2", linea: "corre la prueba", tiene_espacio: true },
-    { session_id: "22222222-2222-2222-2222-222222222222", title: "viejo", alive: false, last_activity: "2026-12-01T10:00:00Z", tiene_espacio: false }];
+  const chats = [{ session_id: "aaaaaaaa-1111-1111-1111-111111111111", title: "productor", hilo: "productor", alive: true, state: "trabajando", last_activity: "2026-12-05T10:00:00Z", fase: "Fase 2", linea: "corre la prueba", tiene_espacio: true },
+    { session_id: "bbbbbbbb-2222-2222-2222-222222222222", title: "viejo", alive: false, last_activity: "2026-12-01T10:00:00Z", tiene_espacio: false }];
   const html = paginaHtml(conPlano(), null, { modo: "proyecto", titulo: "Facturas", workspace: "Proyecto · Facturas", chats });
   assert.match(html, /Espacio del proyecto · Proyecto · Facturas/);
   assert.match(html, /<h1>Migrar facturas a colas<\/h1>/);

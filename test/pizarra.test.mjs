@@ -67,7 +67,7 @@ const paso = (o = {}) => ({
 test("frases y erroresPaso: paso válido y paso con fallas", () => {
   assert.equal(frases("Uno es así. Dos también. Tres al final."), 3);
   assert.deepEqual(erroresPaso(paso()), []);
-  const e = erroresPaso(paso({ titulo: "", explicacion: "Una sola frase.", fuentes: [], confianza: "total", encaja: "escribe a x@y.com por si acaso." }));
+  const e = erroresPaso(paso({ titulo: "", explicacion: "Una sola frase.", fuentes: [], confianza: "total", encaja: "escribe a x@example.com por si acaso." }));
   for (const t of [/título/, /explicacion tiene 1 frases/, /sin fuentes/, /confianza/, /correo/]) assert.ok(e.some((x) => t.test(x)), `${t} en ${e.join(" | ")}`);
 });
 
