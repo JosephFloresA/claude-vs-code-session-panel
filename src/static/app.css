@@ -149,6 +149,7 @@ kbd { font: 500 10.5px var(--mono); border: 1px solid var(--line-2); border-bott
 .dot.necesita_input { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); animation: pulse 1.2s infinite; }
 .dot.esperando { background: var(--amber); }
 .dot.trabajando { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); animation: pulse 1.6s infinite; }
+.dot.monitoreando { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
 .dot.en_pausa { background: var(--gray); }
 .dot.vacia, .dot.cerrada { background: transparent; border: 1.5px solid var(--gray); }
 .dot.unseen, .dot.sinver { background: var(--violet); box-shadow: 0 0 0 3px var(--violet-soft); }
@@ -161,8 +162,13 @@ kbd { font: 500 10.5px var(--mono); border: 1px solid var(--line-2); border-bott
 .pill.necesita_input { background: var(--red-soft); color: var(--red); }
 .pill.esperando { background: var(--amber-soft); color: var(--amber); }
 .pill.trabajando { background: var(--blue-soft); color: var(--blue); }
+.pill.monitoreando { background: var(--blue-soft); color: var(--blue); border: 1px dashed color-mix(in srgb, var(--blue) 55%, transparent); }
 .pill.en_pausa, .pill.vacia, .pill.cerrada { background: var(--hover); color: var(--muted); }
 .pill.unseen { background: var(--violet-soft); color: var(--violet); }
+.pill.pulso-monitoreando { background: var(--blue-soft); color: var(--blue); margin-left: 4px; }
+.pill.pulso-silenciosa { background: var(--amber-soft); color: var(--amber); margin-left: 4px; }
+.pill.pulso-muerta { background: var(--red-soft); color: var(--red); margin-left: 4px; }
+.pill.pulso-viva, .pill.pulso-reposo, .pill.pulso-sin { background: var(--hover); color: var(--muted); margin-left: 4px; font-weight: 500; }
 .pill.q { background: var(--amber-soft); color: var(--amber); }
 .pill.conflict { background: var(--red-soft); color: var(--red); }
 .pill.pinned { background: var(--hover); color: var(--text-2); }

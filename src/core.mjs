@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ADO_ORG, CLAUDE_HOME, CONFLICT_HOURS, DB_PATH, DEPRIORITIZED_REPOS, STALE_HOURS } from "./config.mjs";
+import { pulsoDeSesion, estadoConPulso } from "./pulso.mjs";
 import { learnFromCwd, reposIn, rootOf, roots, shortPath } from "./workspace.mjs";
 
 export { CLAUDE_HOME, DB_PATH, STALE_HOURS, CONFLICT_HOURS };
@@ -327,7 +328,7 @@ export function readLiveRegistry() {
       const prev = out.get(o.sessionId);
       if (prev && prev.alive && !alive) continue;
       out.set(o.sessionId, {
-        pid: o.pid, alive, cwd: o.cwd, status: o.status ?? null,
+        pid: o.pid, alive, cwd: o.cwd, status: o.status ?? null, proc_start: o.procStart ?? null,
         waiting_for: typeof o.waitingFor === "string" && o.waitingFor ? o.waitingFor : null,
         status_at: o.statusUpdatedAt ? new Date(o.statusUpdatedAt).toISOString() : null,
         started_at: o.startedAt ? new Date(o.startedAt).toISOString() : null,
@@ -477,9 +478,9 @@ function deriveState(live, hook, tr, lastActivity, staleHours = STALE_HOURS) {
   return "esperando";
 }
 
-const ORDER = { necesita_input: 0, trabajando: 2, esperando: 3, en_pausa: 4, vacia: 5, cerrada: 6 };
+const ORDER = { necesita_input: 0, trabajando: 2, monitoreando: 2, esperando: 3, en_pausa: 4, vacia: 5, cerrada: 6 };
 // Igual que el panel: sin ver (terminadas) → trabajando → tu turno; dentro, la que termino mas reciente primero.
-const rank = (r) => (r.state === "necesita_input" ? 0 : r.unseen && r.state !== "trabajando" ? 1 : ORDER[r.state]);
+const rank = (r) => (r.state === "necesita_input" ? 0 : r.unseen && r.state !== "trabajando" && r.state !== "monitoreando" ? 1 : ORDER[r.state]);
 
 function waitingText(live, hook, tr) {
   if (tr?.pending_question) return `Pregunta: ${tr.pending_question}`;
@@ -525,7 +526,8 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
     if (!l?.alive && !tr?.first_prompt && !tr?.last_prompt && !h?.first_prompt) continue; // ruido: sesiones vacias ya cerradas
     const lastActivity = [tr?.last_activity, h?.last_event_at, l?.status_at]
       .filter(Boolean).sort((a, b) => ms(b) - ms(a))[0] ?? tr?.transcript_mtime ?? null;
-    const state = deriveState(l, h, tr, lastActivity, staleHours);
+    const pulso = l?.alive ? pulsoDeSesion({ live: l, trMtime: tr?.transcript_mtime, transcriptPath: tp }) : null;
+    const state = estadoConPulso(deriveState(l, h, tr, lastActivity, staleHours), pulso);
     const realCwd = tr?.cwd ?? cwd;
     learnFromCwd(realCwd);   // tambien de las transcripciones (no solo de los procesos vivos)
     const m = metas.get(id) ?? null;
@@ -572,6 +574,7 @@ export function collectSessions({ hours = 12, includeArchived = false, staleHour
       last_activity: lastActivity,
       started_at: l?.started_at ?? h?.started_at ?? null,
       pid: l?.alive ? l.pid : null,
+      pulso,
       entrypoint: l?.entrypoint ?? null,
       model: tr?.model ?? null,
       transcript_mb: tr?.size_mb ?? null,

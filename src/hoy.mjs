@@ -17,6 +17,7 @@ const STATE = {
   necesita_input: "🔴 te necesita",
   esperando: "🟡 tu turno",
   trabajando: "🔵 trabajando",
+  monitoreando: "👁 monitoreando",
   en_pausa: "💤 en pausa",
   vacia: "⚪ sin uso",
   cerrada: "⚫ cerrada",

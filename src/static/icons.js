@@ -64,5 +64,5 @@ export function icon(name, { size = 16, cls = "", title = "" } = {}) {
 }
 
 /** Icono que representa cada estado y vista. */
-export const STATE_ICON = { necesita_input: "hand", esperando: "message", trabajando: "activity", en_pausa: "pause", vacia: "minus", cerrada: "x" };
+export const STATE_ICON = { necesita_input: "hand", esperando: "message", trabajando: "activity", monitoreando: "eye", en_pausa: "pause", vacia: "minus", cerrada: "x" };
 export const VIEW_ICON = { todo: "layers", pendientes: "flag", sinver: "eye", trabajando: "activity", hoy: "sun" };

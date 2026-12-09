@@ -6,6 +6,10 @@ nuevo sin reabrir conversaciones gigantes.
 
 **¿Primera vez?** Empieza por la [guía de uso](docs/guia-de-uso.md): qué es, cómo instalarlo y cómo usarlo en el día a día.
 
+**¿Qué hay de nuevo?** Mira las [novedades](NOVEDADES.md). La última versión es la **0.2.0** (9 de diciembre de 2026),
+que trae el pulso de las sesiones para saber si un CLI murió o sigue esperando, el panel en el celular, Jefe y Jarvis,
+y proyectos más completos.
+
 > [!WARNING]
 > **Beta y no oficial.** Proyecto personal, sin relación con Anthropic. «Claude» y «Claude Code» son marcas de
 > Anthropic. El panel se apoya en detalles internos de la extensión Claude Code y de VS Code (archivos de `~/.claude`,
