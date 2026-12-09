@@ -196,6 +196,7 @@ function sesiones() {
     necesita_input: "🔴 necesita tu input",
     esperando: "🟡 esperando tu respuesta",
     trabajando: "🔵 trabajando",
+    monitoreando: "👁 monitoreando subagentes o un comando",
     en_pausa: "💤 en pausa",
     vacia: "⚪ abierta sin uso",
     cerrada: "⚫ cerrada",

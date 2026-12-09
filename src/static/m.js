@@ -71,7 +71,7 @@ const RAZON = {
 const razon = (r) => RAZON[r?.reason] ?? r?.error ?? r?.reason ?? "error";
 
 // ---------- modelo ----------
-const LABEL = { necesita_input: "Te necesita", esperando: "Tu turno", trabajando: "Trabajando", en_pausa: "En pausa", vacia: "Sin uso", cerrada: "Cerrada" };
+const LABEL = { necesita_input: "Te necesita", esperando: "Tu turno", trabajando: "Trabajando", monitoreando: "Monitoreando", en_pausa: "En pausa", vacia: "Sin uso", cerrada: "Cerrada" };
 const titulo = (s) => s?.custom_title || s?.title || s?.auto_title || plano(s?.first_prompt).slice(0, 60) || s?.session_id?.slice(0, 8) || "Sesión";
 const repoDe = (s) => s?.repos?.[0] ?? s?.workspace ?? "";
 const puedeEscribir = (s) => s?.motor === "panel" || (!!s?.pid && s?.entrypoint === "claude-vscode");
@@ -199,7 +199,7 @@ function vistaInicio() {
   const nec = necesitan();
   const vivas = S.sesiones.filter((s) => s.state !== "cerrada");
   const enNec = new Set(nec.map((x) => x.s?.session_id ?? x.p?.session_id));
-  const trab = vivas.filter((s) => s.state === "trabajando" && !enNec.has(s.session_id));
+  const trab = vivas.filter((s) => (s.state === "trabajando" || s.state === "monitoreando") && !enNec.has(s.session_id));
   const turno = vivas.filter((s) => s.state === "esperando" && !enNec.has(s.session_id))
     .sort((a, b) => Date.parse(b.last_activity ?? 0) - Date.parse(a.last_activity ?? 0));
   const pausa = vivas.filter((s) => s.state === "en_pausa").length;

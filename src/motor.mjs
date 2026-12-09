@@ -5,6 +5,7 @@
  */
 import { CLI_SESIONES, STALE_HOURS } from "./config.mjs";
 import { clasificarPedido, procesosDeSesion } from "./core.mjs";
+import { estadoConPulso } from "./pulso.mjs";
 import { gestor as gestorReal } from "./agente.mjs";
 import { crearEscalamiento } from "./escalamiento.mjs";
 
@@ -45,7 +46,7 @@ export function marcarMotor(rows, { gestor = gestorReal, on = CLI_SESIONES.on, p
         const p = pendientePanel(r.session_id, gestor);
         r.needs_input_detail = p.kind === "choice" ? `Pregunta: ${p.summary}` : p.summary ?? "Pide permiso";
       } else if (st.estado === "trabajando") r.state = "trabajando";
-      else r.state = r.state === "en_pausa" ? "en_pausa" : "esperando";
+      else r.state = r.state === "en_pausa" ? "en_pausa" : estadoConPulso("esperando", r.pulso);
     } else {
       const stale = Date.now() - Date.parse(r.last_activity ?? 0) > staleHours * 3600e3;
       r.state = stale ? "en_pausa" : "esperando";

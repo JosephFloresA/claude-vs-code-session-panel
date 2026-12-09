@@ -56,7 +56,7 @@ export function estadoHilo(h, { prs = {}, manual = null, ahora = Date.now() } = 
   const espera = vivos.find((c) => c.state === "necesita_input")
     ?? vivos.find((c) => (c.state === "esperando" || c.state === "en_pausa") && c.asks_question);
   if (espera) return res("te_espera", espera.state === "necesita_input" ? "un chat espera tu permiso o respuesta" : "un chat terminó con una pregunta");
-  if (vivos.some((c) => c.state === "trabajando")) return res("trabajando", "un chat está trabajando");
+  if (vivos.some((c) => c.state === "trabajando" || c.state === "monitoreando")) return res("trabajando", "un chat está trabajando");
 
   const claves = lista.map((p) => p.state?.key).filter(Boolean);
   if (claves.includes("aprobado")) return res("aterrizando", "PR aprobado: falta completarlo");

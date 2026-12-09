@@ -91,13 +91,13 @@ function render() {
   for (const id of [...state.picked]) if (!ids.has(id)) state.picked.delete(id);
   const count = (fn) => all.filter(fn).length;
   const nNeeds = count((r) => r.state === "necesita_input"), nUnseen = count((r) => r.unseen);
-  const nTurn = count((r) => r.state === "esperando"), nWork = count((r) => r.state === "trabajando");
+  const nTurn = count((r) => r.state === "esperando"), nWork = count((r) => r.state === "trabajando" || r.state === "monitoreando");
 
   $("#kpis").innerHTML = [
     ["necesita_input", nNeeds, "te necesitan", "hand", "Pidieron permiso o una respuesta"],
     ["unseen", nUnseen, "sin ver", "eye", "Terminaron mientras no las mirabas"],
     ["esperando", nTurn, "tu turno", "message", "Terminaron y esperan tu respuesta"],
-    ["trabajando", nWork, "trabajando", "activity", "Trabajando ahora"],
+    ["trabajando", nWork, "trabajando", "activity", "Trabajando o esperando a sus subagentes"],
   ].map(([k, n, l, ico, tip]) => `<button class="kpi ${k} ${n ? "" : "zero"}" data-quick="${k}" title="${tip}"><span class="ico">${icon(ico, { size: 15 })}</span><b>${n}</b><span>${l}</span></button>`).join("");
 
   $("#tabs").innerHTML = allViews().map((v, i) => {
@@ -134,7 +134,7 @@ function render() {
   if (state.drawerId) {
     const r = rowOf(state.drawerId);
     const body = $("#drawer .db");
-    const sig = r ? `${r.session_id}|${r.last_activity}|${r.state}|${r.unseen}|${r.pinned}|${r.note}|${r.note_kind}|${r.auto_accept}|${r.title}|${JSON.stringify(r.panel ?? null)}|${r.cache?.vigente}|${r.cache?.min_restantes}|${r.cache?.vencida_hace_min}|${r.cache?.ctx}|${r.dos_duenos}|${r.motor}|${gitSig(r)}|${(settings.quickReplies ?? []).join("¦")}` : "";
+    const sig = r ? `${r.session_id}|${r.last_activity}|${r.state}|${r.unseen}|${r.pinned}|${r.note}|${r.note_kind}|${r.auto_accept}|${r.title}|${JSON.stringify(r.panel ?? null)}|${r.cache?.vigente}|${r.cache?.min_restantes}|${r.cache?.vencida_hace_min}|${r.cache?.ctx}|${r.dos_duenos}|${r.motor}|${r.pulso?.nivel}|${r.pulso?.subagentes?.length}|${gitSig(r)}|${(settings.quickReplies ?? []).join("¦")}` : "";
     if (body.dataset.sig !== sig) { body.dataset.sig = sig; renderDetail(r, body); }
   }
   seguirEnVivo(rowOf(state.drawerId ?? state.selectedId));
@@ -586,7 +586,7 @@ function notify() {
       const n = settings.notify;
       const modo = avisosProy[id] ?? "normal";
       if (modo === "silencio") continue;
-      const termino = r.state === "esperando" && before.state === "trabajando";
+      const termino = r.state === "esperando" && (before.state === "trabajando" || before.state === "monitoreando");
       if (r.state === "necesita_input" && before.state !== "necesita_input" && n.necesita) push(`Te necesita: ${r.title}`, r.needs_input_detail ?? "Necesita tu input", r, true);
       else if (modo === "solo_input") continue;
       else if (termino) {

@@ -1,9 +1,9 @@
 // Ajustes del panel (localStorage). Todo lo personalizable vive aqui.
 const KEY = "monitor-sesiones:v2";
 
-export const STATES = ["necesita_input", "esperando", "trabajando", "en_pausa", "vacia", "cerrada"];
+export const STATES = ["necesita_input", "esperando", "trabajando", "monitoreando", "en_pausa", "vacia", "cerrada"];
 export const STATE_LABEL = {
-  necesita_input: "Te necesita", esperando: "Tu turno", trabajando: "Trabajando",
+  necesita_input: "Te necesita", esperando: "Tu turno", trabajando: "Trabajando", monitoreando: "Monitoreando",
   en_pausa: "En pausa", vacia: "Sin uso", cerrada: "Cerrada",
 };
 

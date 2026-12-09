@@ -54,8 +54,24 @@ export const assetBases = (r) => new Set((r?.assets ?? []).map((a) => a.path.spl
 export const mainRepo = (r) => r.repos[0] ?? r.workspace ?? null;
 export const colorVar = (r) => `--c:${projectColor(mainRepo(r))}`;
 
+const PULSO = {
+  monitoreando: { icon: "eye", label: (p) => (p.subagentes?.some((s) => s.estado === "activo") ? `${p.subagentes.filter((s) => s.estado === "activo").length} subagente(s)` : "monitoreando") },
+  silenciosa: { icon: "clock", label: () => "sin señal" },
+  muerta: { icon: "x", label: () => "CLI muerto" },
+  viva: { icon: "activity", label: () => "con latido" },
+  reposo: { icon: "pause", label: () => "quieta" },
+};
+const SIN_PROCESO = { nivel: "sin", detalle: "Sin proceso vivo: el próximo mensaje la retoma" };
+
+/** Chip de pulso en toda sesion no cerrada; el detalle va en el tooltip. */
+export function pulsePill(r) {
+  if (r.state === "cerrada" || r.state === "vacia") return "";
+  const p = r.pulso ?? SIN_PROCESO, m = PULSO[p.nivel] ?? { icon: "minus", label: () => "sin proceso" };
+  return `<span class="pill pulso-${p.nivel}" title="${esc(p.detalle)}">${icon(m.icon, { size: 13 })}${esc(m.label(p))}</span>`;
+}
+
 export function statePill(r) {
-  return `<span class="pill ${r.state}">${icon(STATE_ICON[r.state], { size: 13 })}${STATE_LABEL[r.state]}</span>`;
+  return `<span class="pill ${r.state}">${icon(STATE_ICON[r.state], { size: 13 })}${STATE_LABEL[r.state]}</span>${pulsePill(r)}`;
 }
 
 // ---------- Caché y contexto (costos.mjs → r.cache) ----------

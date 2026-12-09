@@ -1,10 +1,38 @@
 # Changelog
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones: [SemVer](https://semver.org/lang/es/).
+Las notas para quien usa el panel (lo nuevo y lo ajustado, sin detalle técnico) están en [NOVEDADES.md](NOVEDADES.md):
+cada versión se anota en los dos.
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-09
+
+### Agregado
+- **Pulso de sesión** (`src/pulso.mjs`): distingue un CLI muerto de uno vivo que espera. Une la identidad del proceso
+  (`procStart` del registro contra la hora de creación real, para detectar un PID reutilizado), el latido (`mtime` de
+  la transcripción y `statusUpdatedAt`), los subagentes (`<sesión>/subagents/agent-*.jsonl` + `.meta.json`; un
+  `tool_use` de `Agent` sin su `tool_result` = sigue en curso) y los comandos hijos (sin `conhost`/`cmd`). Niveles:
+  `viva`, `monitoreando`, `silenciosa`, `reposo`, `muerta`. Campo `pulso` en `/api/sesiones`; chip junto al estado en
+  toda sesión no cerrada («con latido», «quieta», «N subagente(s)», «sin señal», «CLI muerto», «sin proceso»).
+- **Estado `monitoreando`** (`estadoConPulso`): una sesión «esperando» cuyo pulso es `monitoreando` (subagentes o
+  comando activos) pasa a este estado, también en las sesiones del panel (`motor.mjs`). Va con «Trabajando» en la
+  bandeja, el tablero, el KPI, el celular, la CLI y el estado de los hilos; no cuenta como «tu turno» ni como
+  pendiente; el aviso de «terminó» también salta al pasar de `monitoreando` a `esperando`.
+- **Panel en el celular**: acceso por la red de casa emparejado con QR y versión móvil propia en `/m` (bandeja, chat,
+  proyectos, sesión nueva, búsqueda, archivos y VS Code).
+- **Jefe**: un mensaje elige proyecto e hilo, lanza una sesión del panel y la abre; también envía a un chat abierto o
+  divide el mensaje en varias tareas. **Jarvis** (`src/flujos/jarvis.mjs`): segundo modo del Jefe, una sesión larga
+  (Sonnet) que maneja el panel por la CLI, con `GET/POST /api/jarvis` y `POST /api/jarvis/nuevo`.
+- **Voz de Jarvis en el PC**: pulsar para hablar (Alt+J), manos libres con «Jarvis…», respuesta en voz alta, permisos
+  por voz y control de velocidad.
+- **CLI que actúa sobre el panel** (`src/cli-acciones.mjs`): `pendientes`, `responder`, `enviar`, `archivar`, `hilo`,
+  `nueva`, `derivar [--lanzar]`.
+- **El escribano aprende de los chats del proyecto**: reglas y errores, y propone instrucciones.
+
 ### Corregido
+- Detalle: con zoom o ventana baja, la pregunta pendiente y la respuesta no tapan la conversación (máximo la mitad,
+  con scroll).
 - **VS Code se abría como «[Administrator]»** tras «Reiniciar VS Code»: si el panel corría elevado (arrancado desde
   una consola de administrador, p. ej. una terminal de un VS Code elevado), Start-Process heredaba la elevación y el
   ciclo se repetía. Ahora `vscode.ps1` abre VS Code con `explorer.exe` (token normal) cuando está elevado,

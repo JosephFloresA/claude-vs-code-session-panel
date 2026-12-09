@@ -75,11 +75,22 @@ No hace falta configurar nada. Si quieres ajustar algo, mira la sección «Confi
 | 🔵 **Sin ver** | Terminó y todavía no lo miraste | Leer la respuesta |
 | 🟡 **Tu turno** | Respondió y espera tu siguiente mensaje | Seguir cuando puedas |
 | ⚙️ **Trabajando** | Está en medio de una tarea | Nada |
+| 👁 **Monitoreando** | Cerró su turno, pero dejó subagentes o un comando trabajando | Nada: te avisa cuando terminen |
 | 💤 **En pausa** | Nadie le escribe hace más de 3 horas | Cerrarlo o archivarlo si ya no sirve |
 | ⚪ **Sin uso** | Abierto pero sin ningún mensaje | Cerrarlo |
 | ⚫ **Cerrada** | La pestaña ya no existe | Nada (se ve 12 h para referencia) |
 
 Los chats que te necesitan siempre aparecen arriba.
+
+Junto al estado, cada chat abierto muestra su **pulso**, que dice si el proceso sigue vivo. Pasa el mouse encima para
+ver el detalle:
+
+- «con latido»: trabaja y escribió hace poco.
+- «quieta»: está viva y espera tu turno.
+- «N subagente(s)» o «monitoreando»: espera a sus subagentes o a un comando.
+- «sin señal»: dice que trabaja, pero hace rato que no escribe. Revísalo.
+- «CLI muerto»: el proceso ya no es el de Claude. Retómalo en un chat nuevo.
+- «sin proceso»: está dormida y el próximo mensaje la retoma.
 
 ### Las cinco vistas
 

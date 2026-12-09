@@ -6,8 +6,9 @@ import { openViewer, previewInto, TYPE_ICON } from "./viewer.js";
 
 // Orden pedido: (te necesitan) → terminadas sin ver → trabajando → tu turno → en pausa → cerradas.
 // Dentro de cada grupo, la que termino mas recientemente primero (hora de su ultima respuesta).
-const PRIO = { necesita_input: 0, trabajando: 2, esperando: 3, en_pausa: 4, vacia: 5, cerrada: 6 };
-export const priority = (r) => (r.state === "necesita_input" ? 0 : r.unseen && r.state !== "trabajando" ? 1 : PRIO[r.state]);
+const ACTIVA = (r) => r.state === "trabajando" || r.state === "monitoreando";
+const PRIO = { necesita_input: 0, trabajando: 2, monitoreando: 2, esperando: 3, en_pausa: 4, vacia: 5, cerrada: 6 };
+export const priority = (r) => (r.state === "necesita_input" ? 0 : r.unseen && !ACTIVA(r) ? 1 : PRIO[r.state]);
 export const finishedAt = (r) => Date.parse(r.finished_at ?? r.last_activity ?? 0) || 0;
 export const byPriority = (a, b) => (Number(b.pinned) - Number(a.pinned)) || (priority(a) - priority(b)) ||
   (finishedAt(b) - finishedAt(a));
@@ -17,8 +18,8 @@ const empty = (msg = "No hay sesiones en esta vista.") => `<div class="empty">${
 
 const SECTIONS = [
   { key: "necesita_input", title: "Te necesitan", test: (r) => r.state === "necesita_input" },
-  { key: "sinver", title: "Terminaron sin que las vieras", test: (r) => r.unseen && r.state !== "necesita_input" && r.state !== "trabajando" },
-  { key: "trabajando", title: "Trabajando", test: (r) => r.state === "trabajando" },
+  { key: "sinver", title: "Terminaron sin que las vieras", test: (r) => r.unseen && r.state !== "necesita_input" && !ACTIVA(r) },
+  { key: "trabajando", title: "Trabajando o monitoreando subagentes", test: ACTIVA },
   { key: "esperando", title: "Tu turno · vistas, la más reciente primero", test: (r) => r.state === "esperando" && !r.unseen },
   { key: "en_pausa", title: "En pausa", test: (r) => r.state === "en_pausa" && !r.unseen },
   { key: "cerrada", title: "Sin uso y cerradas", test: (r) => r.state === "vacia" || r.state === "cerrada" },
@@ -131,8 +132,8 @@ export function tabla(host, rows, ctx) {
 // ---------------- Tablero ----------------
 const KANBAN_STATE_COLS = [
   { key: "necesita_input", title: "Te necesitan", test: (r) => r.state === "necesita_input" },
-  { key: "sinver", title: "Sin ver", test: (r) => r.unseen && r.state !== "necesita_input" && r.state !== "trabajando" },
-  { key: "trabajando", title: "Trabajando", test: (r) => r.state === "trabajando" },
+  { key: "sinver", title: "Sin ver", test: (r) => r.unseen && r.state !== "necesita_input" && !ACTIVA(r) },
+  { key: "trabajando", title: "Trabajando", test: ACTIVA },
   { key: "esperando", title: "Tu turno", test: (r) => r.state === "esperando" && !r.unseen },
   { key: "en_pausa", title: "En pausa / cerradas", test: (r) => ["en_pausa", "vacia", "cerrada"].includes(r.state) && !r.unseen, quiet: true },
 ];
