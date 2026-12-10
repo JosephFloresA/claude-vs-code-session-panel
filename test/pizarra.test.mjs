@@ -10,7 +10,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "pizarra-test-"));
 process.env.PANEL_PIZARRA_DIR = TMP;
 const { carpeta, servir, estado } = await import("../src/pizarra/pizarra.mjs");
-const { erroresPaso, estructura, frases, llave } = await import("../src/pizarra/recorrido.mjs");
+const { erroresPaso, estructura, frases, llave, secciones } = await import("../src/pizarra/recorrido.mjs");
 
 // Datos de ejemplo genéricos (ningún producto real).
 const dir = path.join(TMP, "demo");
@@ -52,6 +52,10 @@ test("servir y estado: proyecto sin pizarra", () => {
   assert.equal(e.existe, true);
   assert.equal(e.archivos, 1);
   assert.equal(e.recorrido, null);
+  assert.equal(e.codigo_fijo, false);
+  fs.writeFileSync(path.join(dir, "codigo_plan.json"), "{}");
+  assert.equal(estado("demo").codigo_fijo, true);
+  fs.unlinkSync(path.join(dir, "codigo_plan.json"));
 });
 
 const paso = (o = {}) => ({
@@ -67,6 +71,8 @@ const paso = (o = {}) => ({
 test("frases y erroresPaso: paso válido y paso con fallas", () => {
   assert.equal(frases("Uno es así. Dos también. Tres al final."), 3);
   assert.deepEqual(erroresPaso(paso()), []);
+  assert.deepEqual(erroresPaso(paso({ antes: "Antes las correas sin tag quedaban con `tag: null` en el YAML." })), [], "null citado como código no es marcador");
+  assert.ok(erroresPaso(paso({ antes: "El valor queda null sin explicar." })).some((x) => /marcador/.test(x)));
   const e = erroresPaso(paso({ titulo: "", explicacion: "Una sola frase.", fuentes: [], confianza: "total", encaja: "escribe a x@example.com por si acaso." }));
   for (const t of [/título/, /explicacion tiene 1 frases/, /sin fuentes/, /confianza/, /correo/]) assert.ok(e.some((x) => t.test(x)), `${t} en ${e.join(" | ")}`);
 });
@@ -90,6 +96,8 @@ test("estructura: conserva número y capítulo; lo nuevo va junto a su vecino de
   assert.equal(por.get(llave(nuevo)).n, "1.2", "entra después de a.py:1-3");
   assert.equal(por.get(llave(viejos[1])).n, "1.3");
   assert.equal(por.get(llave(suelto)).capitulo, "c2", "sin vecino va al último capítulo");
+  const hermano = h("b2.py", 1, 2), r2 = estructura([...viejos, hermano], { capitulos: [...previo.capitulos, { id: "c3", titulo: "Tres" }], pasos: previo.pasos });
+  assert.equal(r2.pasos.find((p) => llave(p.h) === llave(hermano)).capitulo, "c2", "sin vecino en su archivo: junto a su carpeta");
   assert.equal(r.nuevos, 2);
   assert.deepEqual(r.pasos.map((p) => p.orden), [1, 2, 3, 4, 5]);
 });
@@ -104,4 +112,17 @@ test("motor de flujos: definir, archivos y extras", () => {
   assert.equal(F.especificaciones().length, 1);
   assert.equal(F.extras()[0].titulo, "Sin flujo");
   assert.ok(F.archivos().x);
+});
+
+test("secciones: un archivo nuevo largo se corta por def/class y uno corto queda entero", () => {
+  assert.deepEqual(secciones("a\nb\nc", "x.py"), [[1, 3]]);
+  const fn = (nombre, n) => [`def ${nombre}():`, ...Array.from({ length: n - 1 }, (_, i) => `    x = ${i}`)];
+  const L = [...fn("uno", 90), ...fn("dos", 5), ...fn("tres", 90), ...fn("cuatro", 90)];
+  const r = secciones(L.join("\n"), "m.py");
+  assert.equal(r[0][0], 1);
+  assert.equal(r.at(-1)[1], L.length);
+  for (let i = 1; i < r.length; i++) assert.equal(r[i][0], r[i - 1][1] + 1, "sin huecos ni solapes");
+  assert.ok(r.every(([a, b]) => b - a + 1 <= 160), "ninguna pasa de 160 líneas");
+  assert.ok(r.length >= 3, "corta en las funciones");
+  assert.deepEqual(secciones(L.join("\n"), "datos.bin"), [[1, L.length]], "sin regla para la extensión: entero");
 });

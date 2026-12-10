@@ -33,7 +33,8 @@ const REPO_DIR = {}, REPO_POR_NOMBRE = {};
 (ctx.ARQ.repos || []).forEach(r => { REPO_POR_NOMBRE[r.nombre] = r.id; });
 (K.repos || []).forEach(r => { const id = REPO_POR_NOMBRE[r.nombre]; if (id && r.ruta && fs.existsSync(r.ruta)) REPO_DIR[id] = r.ruta; });
 const HOY_REF = ((K.repos || []).find(r => r.base) || {}).base || 'origin/develop';
-const faltan = (ctx.ARQ.repos || []).filter(r => !REPO_DIR[r.id]).map(r => r.nombre);
+// Los repos sin commit ni rama (p. ej. fuentes externas) no tienen código que copiar.
+const faltan = (ctx.ARQ.repos || []).filter(r => (r.commit || r.rama) && !REPO_DIR[r.id]).map(r => r.nombre);
 if (faltan.length) { console.error('sin carpeta local para: ' + faltan.join(', ')); process.exit(2); }
 
 // ---- git de solo lectura ----

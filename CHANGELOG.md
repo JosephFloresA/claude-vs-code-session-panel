@@ -43,6 +43,11 @@ cada versión se anota en los dos.
   dato del proyecto (`flujos_def.js` vía `Flujos.definir`), no código del panel. Importación:
   `scripts/pizarra_importar.mjs`. Rutas: `GET /api/flujos/<slug>/pizarra/[estado|<archivo>]`,
   `POST /api/flujos/<slug>/pizarra/codigo` y `/recorrido`.
+- **Pizarra con código fijo** (`codigo_plan.json` en la carpeta de la pizarra): reemplaza al código del espacio del
+  proyecto en `datos.js`, en «Código» y en el recorrido; `estado` lo informa como `codigo_fijo`. Para planes ya
+  fusionados en su base o proyectos cuyos chats no dejaron repos. `pizarra_importar.mjs` lo copia.
+- **Recorrido: archivos nuevos largos por secciones** (`recorrido.secciones`): def/class/celda, clave o ítem de YAML,
+  título de Markdown; secciones seguidas juntas de 50 a 160 líneas, en vez de una sola tarjeta por archivo.
 - `escriba.runClaude` acepta `esfuerzo` (`--effort`); con esfuerzo el pensamiento queda prendido.
 
 ### Cambiado
@@ -52,6 +57,9 @@ cada versión se anota en los dos.
   qué fase del proyecto avanza (nombre exacto de la lista del proyecto) y enlaza al espacio del proyecto; el plano, la
   historia, las mediciones y los riesgos se vacían (viven en el proyecto). El modal tiene «Ver proyecto» y vuelta atrás.
 - `escriba.runClaude` acepta `{ modelo }` para cambiar el modelo en una llamada.
+
+### Corregido
+- `pizarra/extraer.mjs` ya no se detiene con los repos sin commit ni rama de la arquitectura (fuentes externas).
 
 ## [0.2.0] - 2026-12-09
 

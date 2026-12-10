@@ -31,6 +31,18 @@ export function carpeta(slug) {
 }
 const existe = (dir) => fs.existsSync(path.join(dir, "arquitectura.js"));
 
+/**
+ * DATOS de la pizarra: el espacio del proyecto, vivo. Si la carpeta trae codigo_plan.json, ese código (repos con su
+ * rama del plan y su base fijas, archivos, hunks y piezas) reemplaza al del espacio: sirve cuando el plan ya se fusionó
+ * en su base (el espacio deja de ver sus commits) o cuando los chats del proyecto no dejaron repos.
+ */
+function datosDe(slug, dir) {
+  const d = datosPizarra(slug) ?? { proyecto: slug, contenido: {}, codigo: null, chats: [] };
+  const f = path.join(dir, "codigo_plan.json");
+  if (fs.existsSync(f)) { try { d.codigo = JSON.parse(fs.readFileSync(f, "utf8")); d.codigo_fijo = true; } catch {} }
+  return d;
+}
+
 function repoDirs(dir, datos) {
   const c = {}; c.window = c; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(dir, "arquitectura.js"), "utf8"), c);
   const porNombre = Object.fromEntries((c.ARQ?.repos ?? []).map((r) => [r.nombre, r.id])), out = {};
@@ -45,7 +57,7 @@ export function estado(slug) {
   let rec = null, archivos = 0, codigoAt = null;
   try { const r = leerRecorrido(dir); if (r) rec = { generado: r.generado, modelo: r.modelo, pasos: r.pasos.length, capitulos: r.capitulos.length }; } catch {}
   try { const f = path.join(dir, "codigo", "indice.js"); archivos = fs.readdirSync(path.dirname(f)).filter((x) => /^f\d+\.js$/.test(x)).length; codigoAt = fs.statSync(f).mtime.toISOString(); } catch {}
-  return { existe: true, carpeta: dir, flujos: fs.existsSync(path.join(dir, "flujos_def.js")), archivos, codigo_at: codigoAt, recorrido: rec,
+  return { existe: true, carpeta: dir, flujos: fs.existsSync(path.join(dir, "flujos_def.js")), codigo_fijo: fs.existsSync(path.join(dir, "codigo_plan.json")), archivos, codigo_at: codigoAt, recorrido: rec,
     modelo: MODELO, esfuerzo: ESFUERZO, tarea: tareas.get(slug) ?? null };
 }
 
@@ -58,8 +70,7 @@ export function servir(slug, rel) {
     return { status: 200, tipo: TIPOS[".html"], cuerpo: fs.readFileSync(path.join(STATIC, "pizarra.html")) };
   }
   if (rel === "datos.js") {
-    const d = datosPizarra(slug);
-    return { status: 200, tipo: TIPOS[".js"], cuerpo: `window.DATOS = ${JSON.stringify(d ?? { proyecto: slug, contenido: {}, codigo: null, chats: [] })};\n` };
+    return { status: 200, tipo: TIPOS[".js"], cuerpo: `window.DATOS = ${JSON.stringify(datosDe(slug, dir))};\n` };
   }
   if (ESTATICOS.has(rel)) return { status: 200, tipo: TIPOS[path.extname(rel)], cuerpo: fs.readFileSync(path.join(STATIC, rel)) };
   if (rel === "flujos_def.js" && !fs.existsSync(path.join(dir, rel))) return { status: 200, tipo: TIPOS[".js"], cuerpo: "/* sin flujos definidos para este proyecto */\n" };
@@ -98,7 +109,7 @@ export function actualizarCodigo(slug) {
   const dir = carpeta(slug);
   if (!existe(dir)) return { ok: false, reason: "sin pizarra" };
   return correr(slug, "codigo", (paso) => new Promise((ok) => {
-    const datos = datosPizarra(slug);
+    const datos = datosDe(slug, dir);
     if (!datos?.codigo?.repos?.length) return ok({ ok: false, reason: "el espacio del proyecto no trae repos con su ruta y rama" });
     const f = path.join(dir, ".datos_extraer.json");
     fs.writeFileSync(f, JSON.stringify(datos));
@@ -121,7 +132,7 @@ export function regenerarRecorrido(slug, modo = "todo") {
   if (!existe(dir)) return { ok: false, reason: "sin pizarra" };
   if (!fs.existsSync(path.join(dir, "codigo", "indice.js"))) return { ok: false, reason: "falta la copia del código: actualízala primero" };
   return correr(slug, `recorrido (${modo})`, async (paso) => {
-    const datos = datosPizarra(slug);
+    const datos = datosDe(slug, dir);
     return generar(dir, { repoDir: repoDirs(dir, datos), datos, modo: modo === "nuevos" ? "nuevos" : "todo", progreso: paso });
   });
 }

@@ -34,13 +34,39 @@ const git = (cwd, args) => new Promise((ok, mal) => execFile("git", ["-C", cwd, 
 export const llave = (h) => `${h.key}|${JSON.stringify(h.plan)}|${JSON.stringify(h.hoy)}`;
 
 /** Bloques de todos los archivos con versión del plan. repoDir: id de repo → carpeta local. */
+// Un archivo nuevo largo no va en una sola tarjeta: se corta en secciones (def/class/celda en código, clave o ítem de
+// lista en YAML, título en Markdown) y se juntan las seguidas hasta MIN_SECCION líneas sin pasar de MAX_SECCION.
+const MIN_SECCION = 50, MAX_SECCION = 160;
+const CORTE = {
+  py: /^(?:(?:async\s+)?def |class |# COMMAND -{5,}|# MAGIC %md)/,
+  yml: /^(?:[A-Za-z_][\w-]*:|  - )/,
+  md: /^#{1,3} /,
+};
+export function secciones(texto, ruta) {
+  const L = texto.split("\n"), n = L.length, ext = (/\.([a-z]+)$/i.exec(ruta)?.[1] ?? "").toLowerCase();
+  const re = CORTE[ext === "yaml" ? "yml" : ext === "ipynb" ? "py" : ext];
+  if (!re || n <= MAX_SECCION) return [[1, n]];
+  const cortes = [1];
+  for (let i = 1; i < n; i++) if (re.test(L[i])) {
+    // el comentario o decorador pegado arriba de la sección va con ella
+    let j = i; while (j > 0 && /^\s*(#|@)/.test(L[j - 1]) && !re.test(L[j - 1])) j--;
+    if (j + 1 > cortes.at(-1)) cortes.push(j + 1);
+  }
+  const partes = cortes.map((a, k) => [a, (cortes[k + 1] ?? n + 1) - 1]), out = [];
+  for (const [a, b] of partes) {
+    const u = out.at(-1);
+    if (u && (u[1] - u[0] + 1 < MIN_SECCION || b - a + 1 < MIN_SECCION / 3) && b - u[0] + 1 <= MAX_SECCION) u[1] = b; else out.push([a, b]);
+  }
+  return out;
+}
+
 export async function bloques(dir, repoDir) {
   const idx = cargarJs(path.join(dir, "codigo", "indice.js"), "__indice"), out = [];
   for (const [key, x] of Object.entries(idx)) {
     if (!x.tiene_plan) continue;
     const o = cargarCodigo(dir, x.id);
     if (!o?.plan?.texto) continue;
-    if (o.hoy?.texto == null) { out.push({ id: x.id, key, plan: [1, o.plan.texto.split("\n").length], hoy: null }); continue; }
+    if (o.hoy?.texto == null) { for (const r of secciones(o.plan.texto, x.ruta)) out.push({ id: x.id, key, plan: r, hoy: null, pos: r[0] }); continue; }
     if (!repoDir[x.repo]) throw new Error(`sin carpeta local para el repo ${x.repo}`);
     const t = await git(repoDir[x.repo], ["diff", "--minimal", "-U0", o.hoy.sha, o.plan.sha, "--", x.ruta]);
     for (const m of t.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
@@ -73,7 +99,8 @@ export function erroresPaso(p) {
     if (SECRETO.some((r) => r.test(t))) e.push(`${c} parece contener un secreto`);
     const w = enmascarar(t).toLowerCase().match(/[a-záéíóúñ]+/g) || [];
     if (w.length >= 5 && !w.some((x) => ES.has(x))) e.push(`${c} no parece estar en español`);
-    if (/\[\[|\]\]|\bundefined\b|\bnull\b/.test(t)) e.push(`${c} tiene un marcador sin resolver`);
+    // lo citado entre comillas invertidas es código o YAML literal (`tag: null` es legítimo)
+    if (/\[\[|\]\]|\bundefined\b|\bnull\b/.test(enmascarar(t))) e.push(`${c} tiene un marcador sin resolver`);
   }
   if (!Array.isArray(p.fuentes) || !p.fuentes.length) e.push("sin fuentes");
   for (const f of p.fuentes ?? []) {
@@ -102,6 +129,10 @@ export function estructura(hs, previo) {
   for (const h of nuevos) {   // junto al último bloque anterior del mismo archivo
     let dest = null, pos = -1;
     for (const [cap, lista] of porCap) lista.forEach((x, i) => { if (x.h.key === h.key && (x.h.plan?.[0] ?? 0) <= (h.plan?.[0] ?? h.pos ?? 0)) { dest = cap; pos = i; } });
+    if (!dest) {   // sin vecino en su archivo: después del último bloque de la misma carpeta
+      const carpeta = (k) => k.slice(0, k.lastIndexOf("/") + 1);
+      for (const [cap, lista] of porCap) lista.forEach((x, i) => { if (carpeta(x.h.key) === carpeta(h.key)) { dest = cap; pos = i; } });
+    }
     if (dest) porCap.get(dest).splice(pos + 1, 0, { h, previo: null, pieza: null });
     else sinUbicar.push(h);
   }
@@ -242,8 +273,9 @@ export async function generar(dir, { repoDir, datos = null, modo = "todo", progr
   // lo que se conserva del recorrido anterior cita números viejos: si un bloque nuevo corrió la numeración, se traducen
   const pedido = new Set(aRedactar.map((p) => p.n));
   const remap = new Map(pasos.filter((p) => p.previo && p.previo.n !== p.n).map((p) => [p.previo.n, p.n]));
-  const re = (t) => (remap.size ? String(t).replace(/\b\d+\.\d+\b/g, (x) => remap.get(x) ?? x) : t);
-  const conservado = (a) => a && { ...a, titulo: re(a.titulo), explicacion: re(a.explicacion), antes: re(a.antes), encaja: re(a.encaja), depende_de: (a.depende_de ?? []).map((d) => remap.get(d) ?? d) };
+  const re = (t) => (t == null ? t : remap.size ? String(t).replace(/\b\d+\.\d+\b/g, (x) => remap.get(x) ?? x) : t);
+  // solo cuenta como «anterior» un paso con texto (el orden por capítulos de la primera vez deja pasos sin texto)
+  const conservado = (a) => a?.titulo && { ...a, titulo: re(a.titulo), explicacion: re(a.explicacion), antes: re(a.antes), encaja: re(a.encaja), depende_de: (a.depende_de ?? []).map((d) => remap.get(d) ?? d) };
   const salida = pasos.map((p) => {
     const q = textos.get(p.n), ant = conservado(p.previo), okNuevo = q && !erroresPaso(q).length;
     const base = okNuevo ? q : ant ?? q;

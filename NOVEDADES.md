@@ -28,6 +28,12 @@ la API, configuración) está en el [CHANGELOG](CHANGELOG.md).
   encaja y de dónde sale.
 - «Código» vuelve a copiar el código de los repos (solo lectura) y «Recorrido» reescribe las explicaciones.
 - Se activa por proyecto importando su modelo de arquitectura una vez (ver la guía de uso).
+- Sirve también para proyectos ya terminados: se le puede fijar el código del plan (antes y después) aunque la rama
+  ya esté en develop.
+- Los archivos nuevos largos se explican por partes, una tarjeta por cada sección, en vez de una sola tarjeta.
+
+### 🐞 Arreglado
+- «Código» de la pizarra ya no falla cuando la arquitectura incluye fuentes externas sin repo propio.
 
 ### 🔧 Ajustado
 - **Explicaciones de mejor calidad:** el espacio del proyecto y el recorrido de la pizarra usan Sonnet con esfuerzo
