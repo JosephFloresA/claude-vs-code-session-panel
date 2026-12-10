@@ -279,10 +279,16 @@ numerado** que explica cada bloque cambiado (qué hace, cómo era antes, cómo e
   `node scripts/pizarra_importar.mjs <carpeta> <proyecto>`. Queda en `<DATA_DIR>/pizarra/<proyecto>/`
   (`PANEL_PIZARRA_DIR` lo cambia). El objetivo, el plan y los commits salen vivos del espacio del proyecto.
 - **Código**: rehace la copia del código desde los repos con git de solo lectura (rama del espacio contra su base).
+- **Plan ya fusionado o chats sin repos**: si la carpeta de la pizarra trae `codigo_plan.json` (repos con su commit del
+  plan y su base fijos, archivos, hunks y piezas), ese código reemplaza al del espacio del proyecto. Así la pizarra sigue
+  mostrando el cambio después de que la rama entró a develop, cuando el espacio ya no ve sus commits. El importador lo
+  copia si está en la carpeta de origen.
 - **Recorrido**: regenera las tarjetas con **Sonnet esfuerzo alto** (`PANEL_PIZARRA_MODEL`, `PANEL_PIZARRA_EFFORT`). Se
   conservan número, orden y capítulo de cada bloque; los bloques nuevos entran junto a su vecino del mismo archivo.
   Cada tarjeta se valida (frases, español, fuentes, sin correos ni secretos); si no pasa tras un reintento, queda la
-  anterior. Unas 75 tarjetas tardan varios minutos y cuestan del orden de US$ 4.
+  anterior. Unas 75 tarjetas tardan varios minutos y cuestan del orden de US$ 4. Un archivo nuevo largo se reparte en
+  varias tarjetas por secciones (funciones, clases o celdas; claves o ítems en YAML; títulos en Markdown), de 50 a
+  160 líneas cada una.
 - Ruta: `/api/flujos/<proyecto>/pizarra/`.
 
 ### Jefe: escribe qué quieres y te lleva al chat correcto
