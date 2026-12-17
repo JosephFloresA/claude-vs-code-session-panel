@@ -18,6 +18,12 @@ cada versión se anota en los dos.
   pausa: 1) busca y agrupa los frentes de trabajo; 2) se eligen cuáles mostrar y se genera el PPT. Muestra la etapa y el tiempo en vivo, permite cancelar y
   recuerda el último resultado tras reiniciar (`frentes_job.json`). Una sola tarea a la vez; las opciones se validan antes de lanzar nada.
   El comando imprime `PASO: <etapa>` y termina con una línea JSON `{ ok, carpeta, ... }`. Rutas: `GET /api/flujos/frentes`, `POST /api/flujos/frentes/{iniciar,cancelar}`.
+- **Bandeja: sección «En espera de validación»** (`src/static/secciones.js`, nuevo): los chats con
+  `note_kind = validacion` que no piden permiso ni trabajan bajan a una última sección (debajo de «Sin uso y
+  cerradas») y salen de los conteos de sin ver y tu turno (KPIs, título de la pestaña y favicon). Si piden permiso o
+  vuelven a trabajar, suben a su sección normal. Se marca con el estado «En validación» que ya existía, con la tecla
+  `l` (marca o quita; con selección, a todas) o con «En validación» / «Quitar validación» en la barra de selección.
+  Sin cambios en la base: reutiliza `agent_session_meta.note_kind`. Pruebas en `test/secciones.test.mjs`.
 - **Espacio de trabajo por chat** (`src/espacio/`, `src/static/espacio.js`): un botón en la cabecera (tecla `w`) abre
   un modal con el estado vivo del chat. Switch por chat, apagado por defecto (`agent_session_meta.espacio`). Con el
   switch prendido, Haiku lo actualiza al final de cada turno con lo nuevo de la transcripción (`contenido.mjs`):

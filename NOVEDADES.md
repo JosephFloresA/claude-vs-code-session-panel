@@ -18,6 +18,13 @@ Un botón nuevo en la vista Estado arma el resumen a partir de lo que se hizo de
 Claude), no de las fichas. Primero **buscas tus frentes de trabajo**, eliges cuáles mostrar y luego **generas el PPT**. Ves el avance mientras corre, puedes
 cancelarlo y, si cierras el panel, la lista de frentes se recuerda.
 
+**Chats en espera de validación**
+- Marca un chat como **«En validación»** (botón en Estado / Nota, la tecla `l` o, con varios seleccionados, el botón de
+  la barra de abajo) y baja a una sección propia, **«En espera de validación»**, al final de la Bandeja.
+- Esos chats dejan de sumar en «sin ver» y «tu turno», y en el número de la pestaña. Si alguno te pide algo o vuelve
+  a trabajar, sube solo a su lugar normal (y, si termina, te avisa como siempre).
+- Para sacarlo, aprieta de nuevo «En validación» (o `l`).
+
 **Espacio de trabajo de un chat**
 - Un botón en la cabecera del chat (o la tecla `w`) abre su **espacio de trabajo**: qué se está haciendo ahora, el
   plan con sus fases, un plano de la arquitectura, el código que cambió, los riesgos y las mediciones.
