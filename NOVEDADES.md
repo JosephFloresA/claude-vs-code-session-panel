@@ -13,7 +13,7 @@ la API, configuración) está en el [CHANGELOG](CHANGELOG.md).
 - Marca un chat como **«En validación»** (botón en Estado / Nota, la tecla `l` o, con varios seleccionados, el botón de
   la barra de abajo) y baja a una sección propia, **«En espera de validación»**, al final de la Bandeja.
 - Esos chats dejan de sumar en «sin ver» y «tu turno», y en el número de la pestaña. Si alguno te pide algo o vuelve
-  a trabajar, sube solo a su lugar normal.
+  a trabajar, sube solo a su lugar normal (y, si termina, te avisa como siempre).
 - Para sacarlo, aprieta de nuevo «En validación» (o `l`).
 
 **Espacio de trabajo de un chat**
