@@ -98,3 +98,33 @@ test("cancelar detiene la tarea en curso", async () => {
   assert.equal(e.job.estado, "cancelado");
   assert.equal(F.cancelar().reason, "nada_que_cancelar");
 });
+
+test("tras cancelar, no se inicia otra hasta que el proceso viejo termina, y su cierre no pisa a la nueva", async () => {
+  F._reiniciar();
+  process.env.CARPETA = carpeta;
+  process.env.ESPERA = "5000";
+  assert.equal(F.iniciar({ fase: 1 }, { cfg: cfg() }).ok, true);
+  assert.equal(F.cancelar().ok, true);
+  assert.equal(F.iniciar({ fase: 1 }, { cfg: cfg() }).reason, "ocupado", "el proceso cancelado aún no cierra");
+  delete process.env.ESPERA;
+  // Reintenta hasta que el viejo cierre; la nueva debe terminar «listo», no con el error del cierre viejo.
+  const t0 = Date.now();
+  let r; while ((r = F.iniciar({ fase: 1 }, { cfg: cfg() })).reason === "ocupado" && Date.now() - t0 < 8000) await new Promise((res) => setTimeout(res, 40));
+  assert.equal(r.ok, true);
+  const e = await esperar((x) => x.job.estado !== "corriendo");
+  assert.equal(e.job.estado, "listo");
+});
+
+test("el tope de tiempo termina la tarea con error y libera el gestor", async () => {
+  F._reiniciar();
+  process.env.ESPERA = "10000";
+  assert.equal(F.iniciar({ fase: 1 }, { cfg: { ...cfg(), timeoutS: 0.3 } }).ok, true);
+  const e = await esperar((x) => x.job.estado !== "corriendo");
+  delete process.env.ESPERA;
+  assert.equal(e.job.estado, "error");
+  assert.equal(e.job.error, "tiempo_agotado");
+  const t0 = Date.now();
+  let r; while ((r = F.iniciar({ fase: 1 }, { cfg: cfg() })).reason === "ocupado" && Date.now() - t0 < 8000) await new Promise((res) => setTimeout(res, 40));
+  assert.equal(r.ok, true, "se puede volver a lanzar");
+  await esperar((x) => x.job.estado !== "corriendo");
+});

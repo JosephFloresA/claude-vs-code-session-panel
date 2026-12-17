@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import { ESTADO_PPT } from "../config.mjs";
 import { FLUJOS_DIR, SEMAFOROS, SLUG } from "./modelo.mjs";
 import { registrar } from "./historial.mjs";
+import { matarArbol } from "./proceso.mjs";
 import { colaChat, decksRecientes, laminasDe, mejorDeck, resumenHilo, urlsEn } from "./estado-fuentes.mjs";
 
 export const ESTADO_DIR = ".estado";
@@ -239,7 +240,7 @@ export async function convertirEnPpt(id, { cfg = ESTADO_PPT, actor = "panel", va
   const r = await new Promise((resolve) => {
     let out = "", err = "";
     const ch = spawn(exe, args, { windowsHide: true });
-    const timer = setTimeout(() => { ch.kill(); resolve({ ok: false, reason: "tiempo_agotado" }); }, (cfg.timeoutS || 300) * 1000);
+    const timer = setTimeout(() => { matarArbol(ch); resolve({ ok: false, reason: "tiempo_agotado" }); }, (cfg.timeoutS || 300) * 1000);
     ch.stdout.on("data", (d) => (out += d));
     ch.stderr.on("data", (d) => (err += d));
     ch.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, reason: "no_se_pudo_ejecutar", detalle: String(e.message) }); });

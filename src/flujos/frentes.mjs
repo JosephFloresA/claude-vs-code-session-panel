@@ -12,6 +12,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { DATA_DIR, RESUMEN_FRENTES } from "../config.mjs";
 import { VARIANTES } from "./estado.mjs";
+import { matarArbol } from "./proceso.mjs";
 
 export const TIPOS = ["entrega", "soporte", "herramienta_interna"];
 const ARCHIVO = () => path.join(DATA_DIR, "frentes_job.json");
@@ -64,36 +65,45 @@ export function argumentos({ fase, solo, tipos, variante, sinContexto }, carpeta
   return { args: a };
 }
 
+/** Si tras matar el proceso no llega su `close` (nietos con los pipes abiertos), la tarea se cierra igual para no trabar el panel. */
+const ESPERA_CIERRE_MS = 5000;
+
 export function iniciar(opciones, { cfg = RESUMEN_FRENTES } = {}) {
   if (!cfg.comando) return { ok: false, reason: "sin_comando" };
-  if (job?.estado === "corriendo") return { ok: false, reason: "ocupado" };
+  // `hijo` sigue puesto hasta que el proceso anterior termina de verdad (tras cancelar, el close llega después).
+  if (job?.estado === "corriendo" || hijo) return { ok: false, reason: "ocupado" };
   const v = argumentos(opciones, ultimo.carpeta);
   if (v.error) return { ok: false, reason: v.error };
   const [exe, ...base] = cfg.comando;
-  job = { fase: String(opciones.fase), estado: "corriendo", etapa: "Iniciando…", inicio: new Date().toISOString(), fin: null, lineas: [] };
-  let resto = "";
+  // Cada proceso escribe solo en su propia tarea (miJob/miHijo): un close tardío no pisa la tarea siguiente.
+  const miJob = { fase: String(opciones.fase), estado: "corriendo", etapa: "Iniciando…", inicio: new Date().toISOString(), fin: null, lineas: [] };
+  job = miJob;
+  let resto = "", cerrado = false, respaldo = null;
   const alLinea = (l) => {
-    job.lineas.push(l); if (job.lineas.length > MAX_LINEAS) job.lineas.shift();
-    const m = l.match(/^PASO:\s*(.+)$/); if (m) job.etapa = m[1].trim();
+    miJob.lineas.push(l); if (miJob.lineas.length > MAX_LINEAS) miJob.lineas.shift();
+    const m = l.match(/^PASO:\s*(.+)$/); if (m) miJob.etapa = m[1].trim();
   };
   const entrada = (d) => { resto += d.toString("utf8"); const ls = resto.split(/\r?\n/); resto = ls.pop(); ls.forEach(alLinea); };
-  hijo = spawn(exe, [...base, ...v.args], { windowsHide: true });
-  const timer = setTimeout(() => { job.error = "tiempo_agotado"; hijo?.kill(); }, (cfg.timeoutS || 1800) * 1000);
-  hijo.stdout.on("data", entrada);
-  hijo.stderr.on("data", entrada);
-  hijo.on("error", (e) => { clearTimeout(timer); job.estado = "error"; job.error = `no_se_pudo_ejecutar: ${e.message}`; job.fin = new Date().toISOString(); hijo = null; guardar(); });
-  hijo.on("close", () => {
-    clearTimeout(timer);
+  const miHijo = spawn(exe, [...base, ...v.args], { windowsHide: true });
+  hijo = miHijo;
+  const soltar = () => { cerrado = true; clearTimeout(timer); clearTimeout(respaldo); if (hijo === miHijo) hijo = null; miJob.fin ??= new Date().toISOString(); };
+  const forzarCierre = () => { respaldo = setTimeout(() => { if (cerrado) return; if (miJob.estado === "corriendo") miJob.estado = "error"; soltar(); guardar(); }, ESPERA_CIERRE_MS); };
+  const timer = setTimeout(() => { miJob.error = "tiempo_agotado"; matarArbol(miHijo); forzarCierre(); }, (cfg.timeoutS || 1800) * 1000);
+  miHijo.matar = () => { matarArbol(miHijo); forzarCierre(); };
+  miHijo.stdout.on("data", entrada);
+  miHijo.stderr.on("data", entrada);
+  miHijo.on("error", (e) => { if (cerrado) return; miJob.estado = "error"; miJob.error = `no_se_pudo_ejecutar: ${e.message}`; soltar(); guardar(); });
+  miHijo.on("close", () => {
+    if (cerrado) return;
     if (resto) alLinea(resto);
-    hijo = null;
-    job.fin = new Date().toISOString();
-    if (job.estado === "cancelado") return guardar();
-    const r = ultimaLineaJson(job.lineas);
-    if (job.error === "tiempo_agotado") job.estado = "error";
+    soltar();
+    if (miJob.estado === "cancelado" || miJob.estado === "error") return guardar();
+    const r = ultimaLineaJson(miJob.lineas);
+    if (miJob.error === "tiempo_agotado") miJob.estado = "error";
     else if (r?.ok) {
-      job.estado = "listo"; job.resultado = r;
-      if (job.fase === "1" && r.carpeta) { const g = leerFrentes(r.carpeta); ultimo = { carpeta: r.carpeta, frentes: g?.frentes ?? [], cambios: g?.cambios ?? [], buscado: job.fin }; }
-    } else { job.estado = "error"; job.error = r ? `${r.etapa ?? "error"}: ${String(r.detalle ?? "").slice(0, 400)}` : "salida_invalida"; }
+      miJob.estado = "listo"; miJob.resultado = r;
+      if (miJob.fase === "1" && r.carpeta) { const g = leerFrentes(r.carpeta); ultimo = { carpeta: r.carpeta, frentes: g?.frentes ?? [], cambios: g?.cambios ?? [], buscado: miJob.fin }; }
+    } else { miJob.estado = "error"; miJob.error = r ? `${r.etapa ?? "error"}: ${String(r.detalle ?? "").slice(0, 400)}` : "salida_invalida"; }
     guardar();
   });
   return { ok: true };
@@ -101,7 +111,7 @@ export function iniciar(opciones, { cfg = RESUMEN_FRENTES } = {}) {
 
 export function cancelar() {
   if (job?.estado !== "corriendo" || !hijo) return { ok: false, reason: "nada_que_cancelar" };
-  job.estado = "cancelado"; job.etapa = "Cancelado"; hijo.kill();
+  job.estado = "cancelado"; job.etapa = "Cancelado"; hijo.matar();
   return { ok: true };
 }
 
