@@ -218,6 +218,8 @@ a.chip:hover { border-color: var(--line-3); text-decoration: none; color: var(--
 .section[data-sec="esperando"]     { --sc: var(--amber); --scfg: #2a1f00; }
 .section[data-sec="en_pausa"]      { --sc: var(--gray); --scfg: #fff; }
 .section[data-sec="cerrada"]       { --sc: var(--faint); --scfg: #fff; }
+/* Aparcadas «En validación»: ámbar suave (opaco por el sticky) para no confundirse con «Tu turno», que es ámbar pleno. */
+.section[data-sec="validacion"]    { --sc: color-mix(in srgb, var(--amber) 18%, var(--surface)); --scfg: var(--amber); border-top: 1px dashed var(--amber); }
 /* En claro el ambar ya es un tono oscuro: el texto blanco contrasta mejor que el oscuro. */
 [data-theme="light"] .section[data-sec="esperando"] { --scfg: #fff; }
 .item { display: grid; grid-template-columns: 3px auto 1fr; gap: 0 10px; padding: var(--row) 14px var(--row) 0; border-bottom: 1px solid var(--line); position: relative; transition: background var(--t); }

@@ -3,10 +3,9 @@ import { settings, save, projectColor } from "./store.js";
 import { esc, colorVar, statePill, badges, projects, ctxBar, chips, summary, summaryLine, whenText, renderDetail, mainRepo, plain, gitSig } from "./ui.js";
 import { icon, STATE_ICON } from "./icons.js";
 import { openViewer, previewInto, TYPE_ICON } from "./viewer.js";
+import { ACTIVA, SECTIONS } from "./secciones.js";
 
-// Orden pedido: (te necesitan) → terminadas sin ver → trabajando → tu turno → en pausa → cerradas.
-// Dentro de cada grupo, la que termino mas recientemente primero (hora de su ultima respuesta).
-const ACTIVA = (r) => r.state === "trabajando" || r.state === "monitoreando";
+// Secciones de la Bandeja: secciones.js. Dentro de cada grupo, la que termino mas recientemente primero.
 const PRIO = { necesita_input: 0, trabajando: 2, monitoreando: 2, esperando: 3, en_pausa: 4, vacia: 5, cerrada: 6 };
 export const priority = (r) => (r.state === "necesita_input" ? 0 : r.unseen && !ACTIVA(r) ? 1 : PRIO[r.state]);
 export const finishedAt = (r) => Date.parse(r.finished_at ?? r.last_activity ?? 0) || 0;
@@ -15,15 +14,6 @@ export const byPriority = (a, b) => (Number(b.pinned) - Number(a.pinned)) || (pr
 
 const check = (on) => `<span class="check ${on ? "on" : ""}" data-pick role="checkbox" aria-checked="${on}" title="Seleccionar (x)">${on ? icon("check", { size: 12 }) : ""}</span>`;
 const empty = (msg = "No hay sesiones en esta vista.") => `<div class="empty">${icon("inbox", { size: 32 })}${msg}</div>`;
-
-const SECTIONS = [
-  { key: "necesita_input", title: "Te necesitan", test: (r) => r.state === "necesita_input" },
-  { key: "sinver", title: "Terminaron sin que las vieras", test: (r) => r.unseen && r.state !== "necesita_input" && !ACTIVA(r) },
-  { key: "trabajando", title: "Trabajando o monitoreando subagentes", test: ACTIVA },
-  { key: "esperando", title: "Tu turno · vistas, la más reciente primero", test: (r) => r.state === "esperando" && !r.unseen },
-  { key: "en_pausa", title: "En pausa", test: (r) => r.state === "en_pausa" && !r.unseen },
-  { key: "cerrada", title: "Sin uso y cerradas", test: (r) => r.state === "vacia" || r.state === "cerrada" },
-];
 
 // ---------------- Bandeja ----------------
 export function bandeja(host, rows, ctx) {

@@ -7,6 +7,7 @@ import { $, esc, toast, mainRepo, renderDetail, setGit, gitSig, replyUrl, showPe
 import { openDay } from "./dia.js";
 import { openSearch, initSearch } from "./buscar.js";
 import { VIEWS } from "./views.js";
+import { conteos } from "./secciones.js";
 import { openSettings, closeSettings } from "./settings.js";
 import { icon, VIEW_ICON } from "./icons.js";
 import { openViewer } from "./viewer.js";
@@ -90,9 +91,8 @@ function render() {
   const rows = visibleRows();
   const ids = new Set(all.map((r) => r.session_id));
   for (const id of [...state.picked]) if (!ids.has(id)) state.picked.delete(id);
-  const count = (fn) => all.filter(fn).length;
-  const nNeeds = count((r) => r.state === "necesita_input"), nUnseen = count((r) => r.unseen);
-  const nTurn = count((r) => r.state === "esperando"), nWork = count((r) => r.state === "trabajando" || r.state === "monitoreando");
+  // Los chats «En validación» aparcados no cuentan como sin ver ni tu turno (secciones.js).
+  const { needs: nNeeds, unseen: nUnseen, turn: nTurn, work: nWork } = conteos(all);
 
   $("#kpis").innerHTML = [
     ["necesita_input", nNeeds, "te necesitan", "hand", "Pidieron permiso o una respuesta"],
@@ -155,6 +155,8 @@ function renderBulk() {
     <button class="btn" data-bulk="pin">${icon("pin")}Fijar</button>
     <button class="btn" data-bulk="unpin">${icon("pin")}Soltar</button>
     <button class="btn" data-bulk="archive">${icon("archive")}Archivar</button>
+    <button class="btn" data-bulk="validar" title="Marcar En validación: bajan a «En espera de validación» (l)">${icon("note")}En validación</button>
+    <button class="btn" data-bulk="desvalidar" title="Quitar el estado En validación">${icon("note")}Quitar validación</button>
     <button class="btn ghost icon" data-bulk="clear" title="Quitar selección (Esc)">${icon("x")}</button>`;
 }
 
@@ -254,6 +256,18 @@ async function setNoteKind(r, k) {
 async function bulk(kind) {
   const ids = [...state.picked];
   if (kind === "clear") { state.picked.clear(); render(); return; }
+  if (kind === "validar" || kind === "desvalidar") {
+    // Por fila: solo se toca el estado de validación; las notas de otro estado no se pisan al quitar.
+    await Promise.all(ids.map((id) => {
+      const r = rowOf(id);
+      if (kind === "validar") return postMeta(id, r?.note ? { note_kind: "validacion" } : { note_kind: "validacion", note: NOTE_KIND_META.validacion.label });
+      return r?.note_kind === "validacion" ? postMeta(id, { note_kind: null }) : null;
+    }));
+    state.picked.clear();
+    await load();
+    toast(kind === "validar" ? `${ids.length} en espera de validación` : "Estado En validación quitado", "note");
+    return;
+  }
   const patch = { seen: { seen: true }, pin: { pinned: true }, unpin: { pinned: false }, archive: { archived: true } }[kind];
   await Promise.all(ids.map((id) => postMeta(id, patch)));
   state.picked.clear();
@@ -512,6 +526,12 @@ document.addEventListener("keydown", (e) => {
   if (k === "g") { const L = ["bandeja", "tabla", "tablero", "archivos", "proyectos"]; save((s) => { s.layout = L[(L.indexOf(s.layout) + 1) % L.length]; }); closeDrawer(); return; }
   if (/^[1-9]$/.test(k)) { const v = allViews()[Number(k) - 1]; if (v) save((s) => { s.activeView = v.id; }); return; }
   if (k === "x") { const id = state.drawerId ?? state.selectedId; if (id) ctx.togglePick(id); return; }
+  // l: En validación (marca o quita). Con selección, marca todas; si ya lo estaban todas, lo quita.
+  if (k === "l") {
+    if (state.picked.size) { bulk([...state.picked].every((id) => rowOf(id)?.note_kind === "validacion") ? "desvalidar" : "validar"); return; }
+    const r = current(); if (r) setNoteKind(r, "validacion");
+    return;
+  }
   if (settings.layout === "archivos") {
     if (k === "j" || k === "ArrowDown") { e.preventDefault(); ctx.assetNav?.(1); return; }
     if (k === "k" || k === "ArrowUp") { e.preventDefault(); ctx.assetNav?.(-1); return; }
