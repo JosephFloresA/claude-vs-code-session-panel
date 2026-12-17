@@ -21,7 +21,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { AVISOS, FLUJOS_DIR, INSTRUCCIONES_FILE, LIMITS, META_FILE, SLUG, cells, mapaAsignadas, norm, read, readMeta } from "./modelo.mjs";
+import { AVISOS, FLUJOS_DIR, INSTRUCCIONES_FILE, LIMITS, META_FILE, SEMAFOROS, SLUG, cells, mapaAsignadas, norm, normJefe, read, readMeta } from "./modelo.mjs";
 import { contenidoEn, registrar } from "./historial.mjs";
 
 const HFILE = /^[\w.-]+\.md$/;
@@ -253,6 +253,8 @@ function writeMeta(project, meta) {
   if (meta.archivado) out.archivado = meta.archivado;
   if (meta.avisos && meta.avisos !== "normal") out.avisos = meta.avisos;
   if (meta.perfil) out.perfil = meta.perfil;
+  const j = normJefe(meta.jefe);
+  if (j.incluir || j.mensaje || j.semaforo || j.orden !== null) out.jefe = j;
   fs.writeFileSync(p, `${JSON.stringify(out, null, 2)}\n`, "utf8");
   return p;
 }
@@ -441,10 +443,22 @@ export function setAjustes(project, cambios = {}, { actor = "panel" } = {}) {
     if (cambios.perfil !== null && !/^[a-z]{2,20}$/.test(String(cambios.perfil))) return { ok: false, reason: "perfil" };
     next.perfil = cambios.perfil || null; det.push(`perfil ${cambios.perfil || "automático"}`);
   }
+  if ("jefe" in cambios) {
+    const c = cambios.jefe;
+    if (!c || typeof c !== "object") return { ok: false, reason: "jefe" };
+    if ("semaforo" in c && c.semaforo !== null && !SEMAFOROS.includes(c.semaforo)) return { ok: false, reason: "semaforo" };
+    if ("orden" in c && c.orden !== null && !Number.isInteger(c.orden)) return { ok: false, reason: "orden" };
+    const j = normJefe({ ...meta.jefe, ...c });
+    next.jefe = j;
+    if ("incluir" in c) det.push(j.incluir ? "estado: incluido para el jefe" : "estado: quitado para el jefe");
+    if ("mensaje" in c) det.push("estado: mensaje para el jefe");
+    if ("semaforo" in c) det.push(`estado: semáforo ${j.semaforo ?? "automático"}`);
+    if ("orden" in c) det.push("estado: orden");
+  }
   if (!det.length) return { ok: true, sin_cambios: true };
   const p = writeMeta(project, next);
   registrar({ accion: "ajustes", actor, proyecto: project, detalle: det.join(" · "), rutas: [p] });
-  return { ok: true, archivado: next.archivado, avisos: next.avisos, perfil: next.perfil };
+  return { ok: true, archivado: next.archivado, avisos: next.avisos, perfil: next.perfil, jefe: normJefe(next.jefe) };
 }
 
 /** Guarda instrucciones.md si nadie lo cambió desde `mtime` (null = no existía). Texto vacío lo borra. */

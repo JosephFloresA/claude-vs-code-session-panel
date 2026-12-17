@@ -152,6 +152,23 @@ export const CLI_SESIONES = {
   probado: "2.1.287",
 };
 
+// ---------- vista «Estado»: comando que convierte una versión madura en PPT (lo define cada usuario, fuera del repo) ----------
+// estadoPpt.comando: ["exe", "arg", ...] con {version} (ruta del JSON de la versión) y {id}. Imprime en su última línea un JSON { ok, archivo, url?, aviso? }.
+const ppt = sub("estadoPpt");
+export const ESTADO_PPT = {
+  comando: Array.isArray(ppt.comando) && ppt.comando.length && ppt.comando.every((x) => typeof x === "string") ? ppt.comando : null,
+  timeoutS: Number(pick(ppt.timeoutSeconds, 300)),
+};
+
+// ---------- «Resumen de la actividad real»: comando que lo genera (lo define cada usuario, fuera del repo) ----------
+// resumenFrentes.comando: el comando BASE ["exe", "arg", ...]; el panel le agrega -Fase, -Carpeta, -Solo, -Tipos, -Variante y -SinContexto.
+// Escribe "PASO: <etapa>" al empezar cada etapa y termina con una línea JSON { ok, carpeta, ... }. Ver flujos/frentes.mjs.
+const rf = sub("resumenFrentes");
+export const RESUMEN_FRENTES = {
+  comando: Array.isArray(rf.comando) && rf.comando.length && rf.comando.every((x) => typeof x === "string") ? rf.comando : null,
+  timeoutS: Number(pick(rf.timeoutSeconds, 1800)),
+};
+
 // ---------- VS Code ----------
 const vs = sub("vscode");
 export const VSCODE = {

@@ -43,6 +43,33 @@ function parseReservas(lines) {
   });
 }
 
+/** «Estado actual» de la ficha como lista corta: filas de tabla «Pieza | Estado» -> "Pieza: Estado", mas vinetas y parrafos. */
+export function avancesDe(lines) {
+  const out = [];
+  let enTabla = false;
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (l.startsWith("|")) {
+      const r = cells(l);
+      if (!enTabla) { enTabla = true; continue; }   // primera fila de la tabla = encabezado
+      if (r.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+      if (r.length >= 2 && r[0]) out.push(`${r[0].replace(/[`*]/g, "")}: ${r.slice(1).join(" · ").replace(/[`*]/g, "")}`);
+    } else {
+      enTabla = false;
+      if (!l) continue;
+      const t = l.replace(/^(-|\d+\.)\s+/, "").replace(/\*\*/g, "").trim();
+      if (t && !EMPTY.test(t)) out.push(t);
+    }
+  }
+  return out.slice(0, 12);
+}
+
+/** «## Objetivo» de la ficha como un solo texto corto (sin markdown), para dar contexto de qué es el proyecto. */
+export function objetivoDe(lines) {
+  const t = lines.map((l) => l.trim()).filter((l) => l && !l.startsWith(">") && !l.startsWith("|")).join(" ").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  return t.length > 420 ? `${t.slice(0, 419)}…` : t;
+}
+
 function parseHilosTable(lines) {
   const rows = lines.filter((l) => /^\s*\|/.test(l)).map(cells);
   return rows.slice(2).filter((r) => r.length >= 3).map((r) => ({
@@ -68,7 +95,15 @@ export function readMeta(slug) {
   const archivado = typeof m.archivado === "string" ? m.archivado : null;
   const avisos = AVISOS.includes(m.avisos) ? m.avisos : "normal";
   const perfil = typeof m.perfil === "string" && /^[a-z]{2,20}$/.test(m.perfil) ? m.perfil : null;
-  return { etiquetas, historias, chats, hilos, archivado, avisos, perfil };
+  return { etiquetas, historias, chats, hilos, archivado, avisos, perfil, jefe: normJefe(m.jefe) };
+}
+/** Semaforos de la vista «Estado» (lo que se muestra al jefe). */
+export const SEMAFOROS = ["verde", "amarillo", "rojo"];
+/** Ajustes de la vista «Estado»: incluir arranca APAGADO en todos los proyectos; el mensaje es el texto propio para el jefe. */
+export function normJefe(j) {
+  j = j && typeof j === "object" ? j : {};
+  return { incluir: j.incluir === true, mensaje: typeof j.mensaje === "string" ? j.mensaje.slice(0, 600) : "",
+    semaforo: SEMAFOROS.includes(j.semaforo) ? j.semaforo : null, orden: Number.isInteger(j.orden) ? j.orden : null };
 }
 /** Avisos por proyecto: normal = los del navegador; turnos = además cada vez que un chat termina; solo_input = solo cuando te necesita. */
 export const AVISOS = ["normal", "turnos", "solo_input"];
@@ -127,7 +162,7 @@ function chatRow(s, { hilo, via, via_us }) {
   return { session_id: s.session_id, title: s.title ?? s.auto_title, state: s.state, alive: !!s.pid, open_url: s.open_url,
     last_activity: s.last_activity, hilo, first_prompt: String(s.first_prompt ?? "").slice(0, 160),
     asks_question: !!s.asks_question, prs: s.prs ?? [],
-    note: s.note ?? null, note_kind: s.note_kind ?? null, via, via_us };
+    note: s.note ?? null, note_kind: s.note_kind ?? null, transcript_path: s.transcript_path ?? null, via, via_us };
 }
 
 export function listFlujos(sessions = []) {
@@ -202,7 +237,8 @@ export function listFlujos(sessions = []) {
       bloqueos: bullets(find(secs, "bloqueos")), inconsistencias: bullets(find(secs, "inconsistencias")),
       proximos: bullets(find(secs, "proximos pasos")), reservas: parseReservas(find(secs, "en curso")), hilos, chats,
       etiquetas: meta.etiquetas, historias: meta.historias, asignadas: meta.chats,
-      hilos_meta: meta.hilos, archivado: meta.archivado, avisos: meta.avisos, perfil: meta.perfil,
+      hilos_meta: meta.hilos, archivado: meta.archivado, avisos: meta.avisos, perfil: meta.perfil, jefe: meta.jefe,
+      avances: avancesDe(estadoLines), objetivo: objetivoDe(find(secs, "objetivo")),
       instrucciones: { path: ipath, exists: itext !== null, chars: itext?.length ?? 0, mtime: imtime, over: (itext?.length ?? 0) > LIMITS.instrucciones,
         markdown: itext ?? "" },
       // AB# que la ficha o los hilos mencionan y aun no estan vinculados: sugerencias para «Vincular».

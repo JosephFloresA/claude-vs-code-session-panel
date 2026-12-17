@@ -9,6 +9,15 @@ la API, configuración) está en el [CHANGELOG](CHANGELOG.md).
 
 ### ✨ Nuevo
 
+**Estado de tus proyectos, listo para presentar**
+En la vista **Estado** ves cada proyecto con sus avances, bloqueos y qué sigue, y marcas cuáles quieres mostrar a tu jefe (todo parte apagado). Armas
+una versión, la revisas y la conviertes en un PPT con un botón.
+
+**Resumen de la actividad real**
+Un botón nuevo en la vista Estado arma el resumen a partir de lo que se hizo de verdad (work items y PR de Azure DevOps y todas tus conversaciones con
+Claude), no de las fichas. Primero **buscas tus frentes de trabajo**, eliges cuáles mostrar y luego **generas el PPT**. Ves el avance mientras corre, puedes
+cancelarlo y, si cierras el panel, la lista de frentes se recuerda.
+
 **Espacio de trabajo de un chat**
 - Un botón en la cabecera del chat (o la tecla `w`) abre su **espacio de trabajo**: qué se está haciendo ahora, el
   plan con sus fases, un plano de la arquitectura, el código que cambió, los riesgos y las mediciones.

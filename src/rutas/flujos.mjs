@@ -35,6 +35,14 @@
  *   POST /api/flujos/instrucciones                { project, markdown, mtime }  instrucciones.md (reglas fijas)
  *   POST /api/flujos/instrucciones/proponer       { project }  borrador del escribano (no guarda)
  *   GET  /api/flujos/costos?mes=AAAA-MM           costo equivalente por proyecto e hilo (costos.mjs + asignacion de chats)
+ *   POST /api/flujos/estado/proponer              borrador para el jefe (el modelo redacta los marcados «para el jefe» con ficha, hilos, notas y PPT; no guarda)
+ *   POST /api/flujos/estado/madura                { proyectos[], titulo?, redaccion? }  congela la versión revisada (.estado/)
+ *   POST /api/flujos/estado/ppt                   { id, variante? }  convierte esa versión en PPT con estadoPpt.comando (config local)
+ *   GET  /api/flujos/frentes                      estado de «Resumen de la actividad real»: { configurado, job, carpeta, frentes[], cambios[] }
+ *   POST /api/flujos/frentes/iniciar              { fase: 1|2, solo[], tipos[], variante, sinContexto }  lanza resumenFrentes.comando en segundo plano
+ *   POST /api/flujos/frentes/cancelar             detiene la tarea en curso
+ *   GET  /api/flujos/estado/versiones             versiones guardadas (más recientes primero)
+ *   GET  /api/flujos/estado/version?id=           una versión completa
  *   GET  /api/flujos/avisos                       { sid: "turnos" | "solo_input" | "silencio" } para los avisos del navegador
  */
 import path from "node:path";
@@ -47,12 +55,14 @@ import { prInfo } from "../git.mjs";
 import { analizarMes } from "../costos.mjs";
 import { herencias, registrarHerencia } from "../herencia.mjs";
 import { consultar, infoDe } from "../flujos/ado.mjs";
-import { annotate, estadoSesion, forceHilo, forceSesion, proponerInstrucciones, sembrar } from "../flujos/escriba.mjs";
+import { annotate, runClaude, estadoSesion, forceHilo, forceSesion, proponerInstrucciones, sembrar } from "../flujos/escriba.mjs";
 import { diffCommit, estadoHistorial, historial } from "../flujos/historial.mjs";
 import { asignaciones } from "../flujos/sugerir.mjs";
 import { detectarChoques } from "../choques.mjs";
 import { openInVsCode } from "../flujos/abrir.mjs";
 import { estadoTerminar, terminar } from "../flujos/terminar.mjs";
+import * as frentes from "../flujos/frentes.mjs";
+import { convertirEnPpt, guardarVersion, leerVersion, listarVersiones, proponer } from "../flujos/estado.mjs";
 import { activarProyecto, historialProyecto, leerProyecto, paginaProyecto, pedirProyecto } from "../espacio/proyecto.mjs";
 
 const sesiones7d = () => collectSessions({ hours: 168, includeArchived: true }).sessions;
@@ -67,6 +77,7 @@ function aligerar(data) {
     delete p.markdown;
     if (p.instrucciones) delete p.instrucciones.markdown;
     for (const h of p.hilos) delete h.markdown;
+    for (const c of p.chats ?? []) delete c.transcript_path;
   }
   return data;
 }
@@ -181,8 +192,22 @@ export function register(router) {
   // ---------- Proyectos v2: estado de hilos, ajustes, instrucciones, costos y avisos ----------
   router.post("/api/flujos/hilo/estado", (c) => c.json(200, setHiloResuelto(c.body.project, c.body.hilo, !!c.body.resuelto)));
   router.post("/api/flujos/ajustes", (c) => {
-    const cambios = Object.fromEntries(["archivado", "avisos", "perfil"].filter((k) => k in (c.body ?? {})).map((k) => [k, c.body[k]]));
+    const cambios = Object.fromEntries(["archivado", "avisos", "perfil", "jefe"].filter((k) => k in (c.body ?? {})).map((k) => [k, c.body[k]]));
     c.json(200, setAjustes(c.body.project, cambios));
+  });
+  router.post("/api/flujos/estado/proponer", async (c) => {
+    const flujos = listFlujos(sesiones7d());
+    c.json(200, await proponer(flujos, (p, sys) => runClaude(p, sys, 280_000, { modelo: "sonnet", esfuerzo: "high" })));
+  });
+  router.post("/api/flujos/estado/madura", (c) => c.json(200, guardarVersion(c.body ?? {})), { limit: 200_000 });
+  router.post("/api/flujos/estado/ppt", async (c) => c.json(200, await convertirEnPpt(String(c.body?.id ?? ""), { variante: String(c.body?.variante ?? "contexto") })));
+  router.get("/api/flujos/frentes", (c) => c.json(200, { ok: true, ...frentes.estado() }));
+  router.post("/api/flujos/frentes/iniciar", (c) => c.json(200, frentes.iniciar(c.body ?? {})));
+  router.post("/api/flujos/frentes/cancelar", (c) => c.json(200, frentes.cancelar()));
+  router.get("/api/flujos/estado/versiones", (c) => c.json(200, { ok: true, versiones: listarVersiones() }));
+  router.get("/api/flujos/estado/version", (c) => {
+    const v = leerVersion(c.query.get("id"));
+    c.json(v ? 200 : 404, v ? { ok: true, version: v } : { ok: false, reason: "no_existe" });
   });
   router.post("/api/flujos/instrucciones", (c) => c.json(200, saveInstrucciones(c.body.project, c.body.markdown, c.body.mtime ?? null)), { limit: 80_000 });
   router.post("/api/flujos/instrucciones/proponer", async (c) => {
