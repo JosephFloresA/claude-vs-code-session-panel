@@ -523,7 +523,7 @@ document.addEventListener("keydown", (e) => {
   if (k === ",") { openSettings(knownRepos, testNotify); return; }
   if (k === "h") { openDay(); return; }
   if (k === "e") { const ta = document.querySelector(".drawer.open [data-replytext], #detail [data-replytext]"); if (ta) { e.preventDefault(); ta.focus(); } return; }
-  if (k === "g") { const L = ["bandeja", "tabla", "tablero", "archivos", "proyectos"]; save((s) => { s.layout = L[(L.indexOf(s.layout) + 1) % L.length]; }); closeDrawer(); return; }
+  if (k === "g") { const L = ["bandeja", "tabla", "tablero", "archivos", "proyectos", "estado"]; save((s) => { s.layout = L[(L.indexOf(s.layout) + 1) % L.length]; }); closeDrawer(); return; }
   if (/^[1-9]$/.test(k)) { const v = allViews()[Number(k) - 1]; if (v) save((s) => { s.activeView = v.id; }); return; }
   if (k === "x") { const id = state.drawerId ?? state.selectedId; if (id) ctx.togglePick(id); return; }
   // l: En validación (marca o quita). Con selección, marca todas; si ya lo estaban todas, lo quita.
@@ -639,7 +639,7 @@ document.querySelectorAll("i[data-icon]").forEach((el) => {
 // ?vista=bandeja|tabla|tablero&tema=claro|oscuro&ajustes=1: utiles para marcadores (no cambian lo guardado).
 {
   const u = new URLSearchParams(location.search);
-  if (["bandeja", "tabla", "tablero", "archivos", "proyectos"].includes(u.get("vista"))) settings.layout = u.get("vista");
+  if (["bandeja", "tabla", "tablero", "archivos", "proyectos", "estado"].includes(u.get("vista"))) settings.layout = u.get("vista");
   if (u.get("tema")) settings.theme = { claro: "light", oscuro: "dark", contraste: "alto-contraste", hc: "alto-contraste" }[u.get("tema")] ?? settings.theme;
   if (u.get("ajustes")) setTimeout(() => openSettings(knownRepos, testNotify), 600);
   if (u.get("dia")) setTimeout(() => openDay(), 600);

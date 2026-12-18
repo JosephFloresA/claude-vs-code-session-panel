@@ -7,6 +7,17 @@ cada versión se anota en los dos.
 ## [Sin publicar]
 
 ### Agregado
+- **Vista «Estado»** (`src/static/estado.js`, `src/flujos/estado*.mjs`, `?vista=estado`): una tarjeta por proyecto con avances, bloqueos y qué sigue,
+  leídos de las fichas. Cada proyecto se marca «para el jefe» (apagado por defecto; `proyecto.json` → `jefe`: incluir, mensaje, semáforo, orden).
+  «Preparar versión» pide al modelo una redacción por proyecto (ficha, hilos, notas, conversaciones y láminas de PPT recientes): contexto, camino con
+  hitos, avances, bloqueos, qué sigue y enlaces (solo URLs que están en las fuentes). Se revisa y se congela con «Marcar madura»
+  (`flujos/.estado/<id>.json`). «Convertir en PPT» ejecuta `estadoPpt.comando` de la config local, con `{version}`, `{id}` y `{variante}`.
+  Rutas: `POST /api/flujos/estado/{proponer,madura,ppt}`, `GET /api/flujos/estado/{versiones,version}`; ajustes en `POST /api/flujos/ajustes` (`jefe`).
+- **«Resumen de la actividad real»** (`src/flujos/frentes.mjs`, `src/static/frentes.js`): en la vista Estado, un botón que corre en segundo plano el comando
+  `resumenFrentes.comando` de la config local (el panel agrega `-Fase`, `-Carpeta`, `-Solo`, `-Tipos`, `-Variante`, `-SinContexto`). Dos fases con una
+  pausa: 1) busca y agrupa los frentes de trabajo; 2) se eligen cuáles mostrar y se genera el PPT. Muestra la etapa y el tiempo en vivo, permite cancelar y
+  recuerda el último resultado tras reiniciar (`frentes_job.json`). Una sola tarea a la vez; las opciones se validan antes de lanzar nada.
+  El comando imprime `PASO: <etapa>` y termina con una línea JSON `{ ok, carpeta, ... }`. Rutas: `GET /api/flujos/frentes`, `POST /api/flujos/frentes/{iniciar,cancelar}`.
 - **Bandeja: sección «En espera de validación»** (`src/static/secciones.js`, nuevo): los chats con
   `note_kind = validacion` que no piden permiso ni trabajan bajan a una última sección (debajo de «Sin uso y
   cerradas») y salen de los conteos de sin ver y tu turno (KPIs, título de la pestaña y favicon). Si piden permiso o

@@ -282,3 +282,21 @@ test("proyectos v2: resolver/reabrir hilo, ajustes e instrucciones en proyecto.j
   assert.ok(log().some((l) => l.startsWith("panel|instrucciones: proy_v2")));
   assert.ok(log().some((l) => l.startsWith("panel|resolver_hilo: proy_v2/uno")));
 });
+
+test("estado para el jefe: arranca apagado, se guarda en proyecto.json y los avances salen de «Estado actual»", () => {
+  C.createProyecto("proy_estado", "Proyecto Estado", "obj");
+  const fp = path.join(DIR, "proy_estado", "ficha.md");
+  fs.writeFileSync(fp, fs.readFileSync(fp, "utf8").replace(/## Estado actual[\s\S]*?(?=\n## )/,
+    "## Estado actual\nTexto libre.\n\n| Pieza | Estado |\n|---|---|\n| Panel | **listo** |\n"));
+  const get = () => listFlujos([]).projects.find((p) => p.slug === "proy_estado");
+  assert.equal(get().jefe.incluir, false);
+  assert.equal(get().jefe.semaforo, null);
+  assert.deepEqual(get().avances, ["Texto libre.", "Panel: listo"]);
+  assert.equal(C.setAjustes("proy_estado", { jefe: { incluir: true, mensaje: "Va bien", semaforo: "amarillo" } }).ok, true);
+  assert.deepEqual(get().jefe, { incluir: true, mensaje: "Va bien", semaforo: "amarillo", orden: null });
+  assert.equal(C.setAjustes("proy_estado", { jefe: { semaforo: "azul" } }).reason, "semaforo");
+  assert.equal(C.setAjustes("proy_estado", { jefe: { mensaje: "Otro" } }).ok, true);
+  assert.equal(get().jefe.incluir, true, "un cambio parcial conserva el resto");
+  assert.equal(C.setAjustes("proy_estado", { jefe: { incluir: false, mensaje: "", semaforo: null } }).ok, true);
+  assert.equal(fs.existsSync(path.join(DIR, "proy_estado", "proyecto.json")) && "jefe" in JSON.parse(fs.readFileSync(path.join(DIR, "proy_estado", "proyecto.json"), "utf8")), false, "sin valores no se escribe");
+});

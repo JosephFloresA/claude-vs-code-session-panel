@@ -285,4 +285,5 @@ export function archivos(host, rows, ctx) {
 const whenOf = (iso) => (iso ? new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : "—");
 
 import { proyectos } from "./proyectos.js";
-export const VIEWS = { bandeja, tabla, tablero, archivos, proyectos };
+import { estado } from "./estado.js";
+export const VIEWS = { bandeja, tabla, tablero, archivos, proyectos, estado };

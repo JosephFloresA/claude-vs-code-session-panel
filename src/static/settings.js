@@ -20,7 +20,7 @@ function pane(knownRepos) {
   const s = settings;
   switch (tab) {
     case "apariencia": return [
-      field("Vista", "Cómo se organizan las sesiones (también con <kbd>g</kbd>)", select("layout", s.layout, [["bandeja", "Bandeja + detalle"], ["tabla", "Tabla"], ["tablero", "Tablero"], ["archivos", "Archivos generados"], ["proyectos", "Proyectos (ficha + hilos)"]])),
+      field("Vista", "Cómo se organizan las sesiones (también con <kbd>g</kbd>)", select("layout", s.layout, [["bandeja", "Bandeja + detalle"], ["tabla", "Tabla"], ["tablero", "Tablero"], ["archivos", "Archivos generados"], ["proyectos", "Proyectos (ficha + hilos)"], ["estado", "Estado (para el jefe)"]])),
       field("Tema", "Oscuro es el recomendado para uso prolongado", select("theme", s.theme, [["dark", "Oscuro"], ["light", "Claro"], ["alto-contraste", "Alto contraste (VS Code)"], ["system", "Según el sistema"]])),
       field("Densidad", "Compacta muestra más sesiones por pantalla", select("density", s.density, [["comoda", "Cómoda"], ["compacta", "Compacta"]])),
       field("Tablero: agrupar por", "", select("kanban.groupBy", s.kanban.groupBy, [["estado", "Estado"], ["proyecto", "Proyecto"]])),
